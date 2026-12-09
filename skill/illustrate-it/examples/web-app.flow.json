@@ -1,0 +1,63 @@
+{
+  "type": "flow",
+  "version": 1,
+  "title": "Order service: request path and background work",
+  "direction": "right",
+  "groups": [
+    { "id": "edge", "label": "Edge" },
+    { "id": "app", "label": "Application" },
+    { "id": "data", "label": "Data" }
+  ],
+  "nodes": [
+    {
+      "id": "shopper",
+      "label": "Shopper",
+      "note": "web browser",
+      "kind": "actor"
+    },
+    {
+      "id": "cdn",
+      "label": "CDN",
+      "note": "static files, TLS",
+      "kind": "external",
+      "group": "edge"
+    },
+    {
+      "id": "gateway",
+      "label": "API gateway",
+      "note": "auth, rate limit",
+      "group": "edge"
+    },
+    {
+      "id": "orders",
+      "label": "Orders API",
+      "note": "Go, net/http",
+      "group": "app"
+    },
+    {
+      "id": "worker",
+      "label": "Fulfilment worker",
+      "note": "consumes order events",
+      "group": "app"
+    },
+    { "id": "jobs", "label": "Job queue", "kind": "queue", "group": "data" },
+    {
+      "id": "db",
+      "label": "PostgreSQL",
+      "note": "orders, payments",
+      "kind": "store",
+      "group": "data"
+    },
+    { "id": "mail", "label": "Mail provider", "kind": "external" }
+  ],
+  "edges": [
+    { "from": "shopper", "to": "cdn", "label": "GET /" },
+    { "from": "shopper", "to": "gateway", "label": "POST /orders" },
+    { "from": "gateway", "to": "orders", "label": "forward" },
+    { "from": "orders", "to": "db", "label": "INSERT order" },
+    { "from": "orders", "to": "jobs", "label": "enqueue" },
+    { "from": "jobs", "to": "worker", "label": "deliver", "line": "dashed" },
+    { "from": "worker", "to": "db", "label": "UPDATE status" },
+    { "from": "worker", "to": "mail", "label": "send receipt" }
+  ]
+}
