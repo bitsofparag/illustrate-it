@@ -1,6 +1,7 @@
 import { fail, ok, problem } from "../result.mjs";
 import {
   readChoice,
+  readDirection,
   readFilledList,
   readHeader,
   readId,
@@ -25,7 +26,6 @@ import { checkEnds, checkReference, collectUniqueIds } from "../references.mjs";
 
 export const LIMITS = Object.freeze({ nodes: 200, edges: 400, groups: 30 });
 const KEYS = ["direction", "groups", "nodes", "edges"];
-const DIRECTIONS = /** @type {const} */ (["right", "down"]);
 const LINES = /** @type {const} */ (["solid", "dashed"]);
 
 /**
@@ -115,13 +115,7 @@ export function validateFlow(input) {
   /** @type {Flow} */
   const flow = {
     title: readHeader(input, KEYS, problems),
-    direction: readChoice(
-      input.direction,
-      DIRECTIONS,
-      "right",
-      "$.direction",
-      problems,
-    ),
+    direction: readDirection(input, problems),
     groups: readList(groups, "$.groups", LIMITS.groups, readGroup, problems),
     nodes: readFilledList(
       input.nodes,

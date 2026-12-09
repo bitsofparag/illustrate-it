@@ -148,3 +148,21 @@ test("drawErd makes a table wide enough for its longest row", () => {
   assert.ok(long.width > short.width);
   assert.doesNotMatch(draw(minimal("erd")).body, /class="rule"/);
 });
+
+test("validateErd reads the direction and defaults to right", () => {
+  assert.equal(validateErd(erdWith({})).value.direction, "right");
+  const down = validateErd(erdWith({ direction: "down" }));
+  assert.equal(down.value.direction, "down");
+  assert.deepEqual(codesOf(validateErd(erdWith({ direction: "up" }))), [
+    "input/bad-choice",
+  ]);
+});
+
+test("drawErd advances the tables along y when the direction is down", () => {
+  const relations = [{ from: "a", to: "b", label: "owns" }];
+  const right = draw(erdWith({ relations }));
+  const down = draw(erdWith({ relations, direction: "down" }));
+  assert.ok(down.height > right.height);
+  assert.ok(down.width < right.width);
+  assert.match(down.body, />owns</);
+});

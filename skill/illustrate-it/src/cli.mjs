@@ -10,7 +10,7 @@ import { fail, ok, problem } from "./result.mjs";
 
 /** @typedef {Result<Record<string, unknown>>} CommandResult */
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const USAGE =
   "Usage: illustrate validate <input.json> | illustrate render <input.json> <output.html|output.svg>";
 

@@ -15,6 +15,17 @@ export const SPACING = Object.freeze({
 const RELAX_PASSES = 8;
 
 /**
+ * Returns true when the two boxes share an area.
+ * @param {Box} a
+ * @param {Box} b
+ */
+export function intersects(a, b) {
+  return (
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  );
+}
+
+/**
  * Returns the start offset of each track. A track is as large as its largest stack in one layer.
  * @param {Vertex[][]} layers
  * @param {(vertex: Vertex) => number} extent

@@ -3,7 +3,7 @@ name: illustrate-it
 description: Render a validated flow, sequence, state, or entity relationship diagram from a small JSON file into one static HTML or SVG file. Use when the user asks to draw or visualize a system architecture, workflow, pipeline, API call sequence, state machine, or database schema, or to convert a Mermaid diagram. Works offline, starts no process, and writes only the output file.
 license: MIT
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
 # illustrate-it
@@ -45,6 +45,7 @@ Use an output name that ends with `.svg` when the user wants an image for a READ
 - An `id` starts with a lowercase letter. Then it holds lowercase letters, digits, `_`, or `-`. It has at most 40 characters. It is unique in its list.
 - Text must not contain a line break or a control character.
 - The validator rejects a key that the tables below do not list.
+- `flow`, `state`, and `erd` accept an optional `direction`. With `"right"` (default), the renderer places the `to` item of an edge to the right of the `from` item. With `"down"`, the renderer places the `to` item below the `from` item. Use `"down"` when the longest chain has more than 6 items, or when the user asks for a vertical diagram.
 
 ## flow
 
@@ -144,6 +145,7 @@ Use an output name that ends with `.svg` when the user wants an image for a READ
 
 | Key                                      | Rule                                                                                         |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `direction`                              | Optional. `"right"` (default) or `"down"`.                                                   |
 | `start`                                  | Required. The `id` of the first state. The renderer draws a dot with an arrow to this state. |
 | `states`                                 | Required. 1 to 100 items.                                                                    |
 | `states[].id`, `states[].label`          | Required. The label has at most 40 characters.                                               |
@@ -192,6 +194,7 @@ Use an output name that ends with `.svg` when the user wants an image for a READ
 
 | Key                                  | Rule                                                                              |
 | ------------------------------------ | --------------------------------------------------------------------------------- |
+| `direction`                          | Optional. `"right"` (default) or `"down"`.                                        |
 | `entities`                           | Required. 1 to 60 items.                                                          |
 | `entities[].id`                      | Required. Use the table name.                                                     |
 | `entities[].label`                   | Optional. The shown name. The default is the `id`. At most 48 characters.         |

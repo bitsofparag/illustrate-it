@@ -1,3 +1,4 @@
+import { curvesOf } from "../layout/curve.mjs";
 import { escapeXml, fixed, textWidth } from "./text.mjs";
 
 /** @import { NodeKind } from '../kinds.mjs' */
@@ -55,32 +56,17 @@ function at(point) {
 }
 
 /**
- * Returns path data. A loop is one cubic curve. Each other segment leaves and enters along the rank axis.
+ * Returns path data: one cubic curve per curve of the route.
  * @param {Route} route
  * @param {boolean} horizontal
  * @returns {string}
  */
-export function routePath({ points, loop }, horizontal) {
-  const [first, ...rest] = points;
-  if (first === undefined) return "";
-  if (loop) return `M${at(first)}C${rest.map(at).join(" ")}`;
-  let data = `M${at(first)}`;
-  let from = first;
-  for (const to of rest) {
-    const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-    const [c1, c2] = horizontal
-      ? [
-          { x: middle.x, y: from.y },
-          { x: middle.x, y: to.y },
-        ]
-      : [
-          { x: from.x, y: middle.y },
-          { x: to.x, y: middle.y },
-        ];
-    data += `C${at(c1)} ${at(c2)} ${at(to)}`;
-    from = to;
-  }
-  return data;
+export function routePath(route, horizontal) {
+  const curves = curvesOf(route, horizontal);
+  const start = curves[0]?.[0];
+  if (start === undefined) return "";
+  const segments = curves.map(([, ...rest]) => `C${rest.map(at).join(" ")}`);
+  return `M${at(start)}${segments.join("")}`;
 }
 
 /**

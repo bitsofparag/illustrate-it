@@ -79,6 +79,7 @@ testRejections(test, assert, "validateState", validateState, [
     stateWith({ states: [{ id: "a", label: "A", final: true }] }),
     "input/unknown-key",
   ],
+  ["a bad direction", stateWith({ direction: "left" }), "input/bad-choice"],
   [
     "a long transition label",
     stateWith({ transitions: [{ from: "a", to: "b", label: "x".repeat(33) }] }),
@@ -135,4 +136,21 @@ test("drawState terminates on a cycle of transitions", () => {
     stateWith({ transitions: [{ from: "a", to: "b", label: "close" }, back] }),
   );
   assert.deepEqual(drawing.summary, { states: 2, transitions: 2 });
+});
+
+test("validateState reads the direction and defaults to right", () => {
+  assert.equal(validateState(stateWith({})).value.direction, "right");
+  const down = validateState(stateWith({ direction: "down" }));
+  assert.equal(down.value.direction, "down");
+});
+
+test("drawState advances the states along y when the direction is down", () => {
+  const loop = { from: "b", to: "b", label: "poll" };
+  const transitions = [{ from: "a", to: "b", label: "go" }, loop];
+  const right = draw(stateWith({ transitions }));
+  const down = draw(stateWith({ transitions, direction: "down" }));
+  assert.ok(down.height > right.height);
+  assert.ok(down.width < right.width);
+  assert.equal([...down.body.matchAll(/class="edge"/g)].length, 3);
+  assert.match(down.body, /class="edge-label anchor-start"[^>]*>poll</);
 });

@@ -5,17 +5,24 @@ import { need } from "./graph.mjs";
 /** @import { Box } from './place.mjs' */
 
 /**
- * A Route holds the points of one edge, ordered from its from node to its to node.
- * A loop Route connects a node to itself. Its four points are the control points of one cubic curve.
+ * A Trace holds the points of one edge, ordered from its from node to its to node.
+ * A loop Trace connects a node to itself. Its four points are the control points of one cubic curve.
+ * spot is the label position when the path of the edge fixes it. Only a loop fixes it.
+ * A Route is a Trace with the final label position.
  * @typedef {{ x: number, y: number }} Point
  * @typedef {'start' | 'middle' | 'end'} Anchor
- * @typedef {{ points: Point[], label: Point, anchor: Anchor, loop: boolean }} Route
+ * @typedef {{ label: Point, anchor: Anchor }} LabelSpot
+ * @typedef {{ points: Point[], loop: boolean, spot: LabelSpot | null }} Trace
+ * @typedef {{ points: Point[], loop: boolean, label: Point, anchor: Anchor }} Route
  * @typedef {{ slot: string, other: number, room: number }} Attachment
  */
 
 const PORT_GAP = 20;
 const SIDE_INSET = 8;
-const LOOP = Object.freeze({ near: 20, far: 56, rise: 30 });
+const LOOP = Object.freeze({ near: 20, far: 56, rise: 30, half: 12 });
+const LABEL_SIZE = 11.5;
+/** @type {Anchor} */
+const START = "start";
 
 /**
  * Returns one offset per chain end. The offsets spread the edges that attach to one side of a node.
@@ -68,53 +75,6 @@ function assignPorts(chains, boxes, horizontal) {
 }
 
 /**
- * Two edges that connect the same two nodes run side by side.
- * Returns -1 for the first edge of such a set and 1 for the last edge. The label goes on that side.
- * @param {Graph} graph
- * @returns {Map<number, number>} keys are edge indexes.
- */
-function findLabelSides(graph) {
-  /** @type {Map<string, number[]>} */
-  const sets = new Map();
-  graph.edges.forEach((edge, index) => {
-    const key = [edge.from, edge.to].sort().join(" ");
-    sets.set(key, [...(sets.get(key) ?? []), index]);
-  });
-  /** @type {Map<number, number>} */
-  const labelSides = new Map();
-  for (const indexes of sets.values()) {
-    const [first, last] = [indexes[0], indexes.at(-1)];
-    if (first === undefined || last === undefined || first === last) continue;
-    labelSides.set(first, -1);
-    labelSides.set(last, 1);
-  }
-  return labelSides;
-}
-
-/**
- * Places the label at the middle segment.
- * @param {Point[]} points
- * @param {boolean} horizontal
- * @param {number} labelSide
- * @returns {{ label: Point, anchor: Anchor }}
- */
-function placeLabel(points, horizontal, labelSide) {
-  const middle = Math.floor((points.length - 1) / 2);
-  const [a, b] = [points[middle], points[middle + 1]];
-  if (a === undefined || b === undefined)
-    throw new Error("An edge chain needs two vertices.");
-  const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
-  if (labelSide === 0) return { label: { x, y: y - 5 }, anchor: "middle" };
-  if (horizontal) {
-    const label = { x, y: y + (labelSide < 0 ? -5 : 14) };
-    return { label, anchor: "middle" };
-  }
-  return labelSide < 0
-    ? { label: { x: x - 7, y: y + 4 }, anchor: "end" }
-    : { label: { x: x + 7, y: y + 4 }, anchor: "start" };
-}
-
-/**
  * @param {Vertex[]} chain
  * @param {Map<string, Box>} boxes
  * @param {boolean} horizontal
@@ -134,40 +94,81 @@ function chainPoints(chain, boxes, horizontal, ports) {
 }
 
 /**
- * Draws the loop above the top side of the box. The label starts to the right of the loop.
+ * Draws the loop outside one side of the box, where no other edge attaches.
+ * The side is the top when ranks run right, and the right side when ranks run down.
  * @param {Box} box
- * @returns {Route}
+ * @param {boolean} horizontal
+ * @returns {Trace}
  */
-function routeLoop(box) {
-  const [near, far, top] = [box.x + LOOP.near, box.x + LOOP.far, box.y];
+function routeLoop(box, horizontal) {
+  if (horizontal) {
+    const [near, far, top] = [box.x + LOOP.near, box.x + LOOP.far, box.y];
+    const points = [
+      { x: near, y: top },
+      { x: near, y: top - LOOP.rise },
+      { x: far, y: top - LOOP.rise },
+      { x: far, y: top },
+    ];
+    const spot = { label: { x: far + 8, y: top - 8 }, anchor: START };
+    return { points, loop: true, spot };
+  }
+  const [right, middle] = [box.x + box.w, box.y + box.h / 2];
   const points = [
-    { x: near, y: top },
-    { x: near, y: top - LOOP.rise },
-    { x: far, y: top - LOOP.rise },
-    { x: far, y: top },
+    { x: right, y: middle - LOOP.half },
+    { x: right + LOOP.rise, y: middle - LOOP.half },
+    { x: right + LOOP.rise, y: middle + LOOP.half },
+    { x: right, y: middle + LOOP.half },
   ];
-  const label = { x: far + 8, y: top - 8 };
-  return { points, label, anchor: "start", loop: true };
+  const spot = {
+    label: { x: right + LOOP.rise, y: middle + 4 },
+    anchor: START,
+  };
+  return { points, loop: true, spot };
+}
+
+/**
+ * Returns the width of the widest loop label of one node, or -1 when the node has no loop.
+ * @param {string} id
+ * @param {GraphEdge[]} edges
+ */
+function widestLoopLabel(id, edges) {
+  const loops = edges.filter((edge) => edge.from === id && edge.to === id);
+  return Math.max(
+    -1,
+    ...loops.map((edge) => Math.ceil(textWidth(edge.label, LABEL_SIZE))),
+  );
 }
 
 /**
  * Returns the width that a node needs so that the label of each of its loops ends above the node.
+ * The result is 0 for a node without a loop. layoutGraph uses it when ranks run right.
  * @param {string} id
  * @param {GraphEdge[]} edges
  * @returns {number}
  */
 export function loopWidth(id, edges) {
-  const loops = edges.filter((edge) => edge.from === id && edge.to === id);
-  const widths = loops.map((edge) => Math.ceil(textWidth(edge.label, 11.5)));
-  return Math.max(0, ...widths.map((width) => LOOP.far + width + 18));
+  const widest = widestLoopLabel(id, edges);
+  return widest < 0 ? 0 : LOOP.far + widest + 18;
 }
 
 /**
- * Pairs each edge with its Route.
- * @template E
+ * Returns the free room that a node needs beside it for its loops and their labels.
+ * The result is 0 for a node without a loop. layoutGraph uses it when ranks run down.
+ * @param {string} id
+ * @param {GraphEdge[]} edges
+ * @returns {number}
+ */
+export function loopSideRoom(id, edges) {
+  const widest = widestLoopLabel(id, edges);
+  return widest < 0 ? 0 : LOOP.rise + widest + 6;
+}
+
+/**
+ * Pairs each edge with the route or the trace at the same index.
+ * @template E, R
  * @param {E[]} edges
- * @param {Route[]} routes - in the order of the edges.
- * @returns {{ edge: E, route: Route }[]}
+ * @param {R[]} routes - in the order of the edges.
+ * @returns {{ edge: E, route: R }[]}
  */
 export function pairRoutes(edges, routes) {
   return edges.flatMap((edge, index) => {
@@ -177,19 +178,18 @@ export function pairRoutes(edges, routes) {
 }
 
 /**
- * Returns one Route per edge, in the order of graph.edges.
+ * Returns one Trace per edge, in the order of graph.edges.
  * @param {Graph} graph
  * @param {Vertex[][]} chains
  * @param {Arc[]} arcs
  * @param {Map<string, Box>} boxes
  * @param {boolean} horizontal
- * @returns {Route[]}
+ * @returns {Trace[]}
  */
 export function routeEdges(graph, chains, arcs, boxes, horizontal) {
   const offsets = assignPorts(chains, boxes, horizontal);
-  const labelSides = findLabelSides(graph);
-  /** @type {Map<number, Route>} */
-  const routes = new Map();
+  /** @type {Map<number, Trace>} */
+  const traces = new Map();
   chains.forEach((chain, index) => {
     const arc = arcs[index];
     if (arc === undefined) throw new Error("Each chain needs one arc.");
@@ -199,11 +199,10 @@ export function routeEdges(graph, chains, arcs, boxes, horizontal) {
     };
     const points = chainPoints(chain, boxes, horizontal, ports);
     if (arc.reversed) points.reverse();
-    const labelSide = labelSides.get(arc.index) ?? 0;
-    const label = placeLabel(points, horizontal, labelSide);
-    routes.set(arc.index, { points, ...label, loop: false });
+    traces.set(arc.index, { points, loop: false, spot: null });
   });
   return graph.edges.map(
-    (edge, index) => routes.get(index) ?? routeLoop(need(boxes, edge.from)),
+    (edge, index) =>
+      traces.get(index) ?? routeLoop(need(boxes, edge.from), horizontal),
   );
 }

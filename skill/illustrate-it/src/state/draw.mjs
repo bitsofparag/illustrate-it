@@ -1,6 +1,6 @@
 import { need } from "../layout/graph.mjs";
 import { layoutGraph } from "../layout/layout.mjs";
-import { loopWidth, pairRoutes } from "../layout/route.mjs";
+import { pairRoutes } from "../layout/route.mjs";
 import {
   boxAttributes,
   edgeLabelMarkup,
@@ -23,13 +23,11 @@ const RING_INSET = 4;
 
 /**
  * @param {State} state
- * @param {StateMachine} machine
  * @returns {GraphNode}
  */
-function sizeState(state, machine) {
+function sizeState(state) {
   const text = Math.max(textWidth(state.label, 14), textWidth(state.note, 12));
-  const loops = loopWidth(state.id, machine.transitions);
-  const w = Math.max(96, Math.ceil(text) + 36, loops);
+  const w = Math.max(96, Math.ceil(text) + 36);
   return { id: state.id, group: "", w, h: state.note === "" ? 42 : 58 };
 }
 
@@ -73,13 +71,11 @@ export function drawState(machine) {
   const dot = { id: START, group: "", w: START_SIZE, h: START_SIZE };
   const entry = { from: START, to: machine.start, label: "" };
   const edges = [entry, ...machine.transitions];
-  const nodes = [
-    dot,
-    ...machine.states.map((state) => sizeState(state, machine)),
-  ];
-  const layout = layoutGraph({ direction: "right", groups: [], nodes, edges });
+  const nodes = [dot, ...machine.states.map(sizeState)];
+  const { direction } = machine;
+  const layout = layoutGraph({ direction, groups: [], nodes, edges });
   const lines = pairRoutes(edges, layout.routes).map(({ edge, route }) => ({
-    path: lineMarkup(routePath(route, true), false, "", "arrow"),
+    path: lineMarkup(routePath(route, layout.horizontal), false, "", "arrow"),
     label: edgeLabelMarkup(edge.label, route.label, route.anchor),
   }));
   const body = [

@@ -1,6 +1,6 @@
 import { need } from "../layout/graph.mjs";
 import { layoutGraph } from "../layout/layout.mjs";
-import { loopWidth, pairRoutes } from "../layout/route.mjs";
+import { pairRoutes } from "../layout/route.mjs";
 import {
   boxAttributes,
   edgeLabelMarkup,
@@ -13,7 +13,7 @@ import { fixed, textWidth } from "../render/text.mjs";
 /** @import { GraphNode } from '../layout/graph.mjs' */
 /** @import { Box } from '../layout/place.mjs' */
 /** @import { Drawing } from '../render/svg.mjs' */
-/** @import { Entity, Erd, Relation } from './validate.mjs' */
+/** @import { Entity, Erd } from './validate.mjs' */
 
 const HEAD = 34;
 const ROW = 24;
@@ -57,10 +57,9 @@ function keyColumn(entity) {
 
 /**
  * @param {Entity} entity
- * @param {Relation[]} relations
  * @returns {GraphNode}
  */
-function sizeEntity(entity, relations) {
+function sizeEntity(entity) {
   const names = widest(
     entity.fields.map((field) => field.name),
     13,
@@ -71,11 +70,7 @@ function sizeEntity(entity, relations) {
   );
   const row = keyColumn(entity) + names + (types === 0 ? 0 : types + 20);
   const head = widest([entity.label], 14);
-  const w = Math.max(
-    150,
-    Math.max(row, head) + 2 * PAD,
-    loopWidth(entity.id, relations),
-  );
+  const w = Math.max(150, Math.max(row, head) + 2 * PAD);
   const rows = entity.fields.length;
   return {
     id: entity.id,
@@ -123,9 +118,9 @@ function entityMarkup(entity, box) {
  * @returns {Drawing}
  */
 export function drawErd(erd) {
-  const nodes = erd.entities.map((entity) => sizeEntity(entity, erd.relations));
+  const nodes = erd.entities.map(sizeEntity);
   const layout = layoutGraph({
-    direction: "right",
+    direction: erd.direction,
     groups: [],
     nodes,
     edges: erd.relations,
@@ -134,7 +129,12 @@ export function drawErd(erd) {
     ({ edge, route }) => {
       const { start, end } = ENDS[edge.kind];
       return {
-        path: lineMarkup(routePath(route, true), false, start, end),
+        path: lineMarkup(
+          routePath(route, layout.horizontal),
+          false,
+          start,
+          end,
+        ),
         label: edgeLabelMarkup(edge.label, route.label, route.anchor),
       };
     },

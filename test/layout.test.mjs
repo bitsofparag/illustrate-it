@@ -3,10 +3,7 @@ import { test } from "node:test";
 import { validateFlow } from "../skill/illustrate-it/src/flow/validate.mjs";
 import { need } from "../skill/illustrate-it/src/layout/graph.mjs";
 import { layoutGraph } from "../skill/illustrate-it/src/layout/layout.mjs";
-import {
-  loopWidth,
-  pairRoutes,
-} from "../skill/illustrate-it/src/layout/route.mjs";
+import { pairRoutes } from "../skill/illustrate-it/src/layout/route.mjs";
 import { measureCard } from "../skill/illustrate-it/src/render/shapes.mjs";
 import { textWidth } from "../skill/illustrate-it/src/render/text.mjs";
 import { loadExample } from "./helpers.mjs";
@@ -152,33 +149,6 @@ test("layoutGraph returns the same layout for the same graph", async () => {
   );
 });
 
-test("layoutGraph draws an edge from a node to itself as a loop above the node", () => {
-  const graph = graphOf(
-    ["a", "b"],
-    [
-      ["a", "a", "retry"],
-      ["a", "b"],
-    ],
-  );
-  const layout = layoutGraph(graph);
-  const [loop, straight] = layout.routes;
-  const box = need(layout.boxes, "a");
-  assert.equal(loop.loop, true);
-  assert.equal(loop.points.length, 4);
-  assert.equal(loop.anchor, "start");
-  assert.ok(loop.points.every((point) => point.y <= box.y && point.y >= 0));
-  assert.ok(
-    loop.points.every((point) => point.x > box.x && point.x < box.x + box.w),
-  );
-  assert.equal(straight.loop, false);
-  assert.ok(need(layout.boxes, "b").x > box.x);
-});
-
-test("layoutGraph terminates when the only edge is a loop", () => {
-  const layout = layoutGraph(graphOf(["a"], [["a", "a", "poll"]]));
-  assert.equal(layout.routes[0].loop, true);
-});
-
 test("layoutGraph gives each edge on one side of a node its own attach point", () => {
   const edges = [
     ["a", "c"],
@@ -227,15 +197,6 @@ test("layoutGraph puts the labels of two parallel edges on opposite sides when r
   const [forward, backward] = layoutGraph(graph).routes;
   assert.deepEqual([forward.anchor, backward.anchor], ["end", "start"]);
   assert.ok(forward.label.x < backward.label.x);
-});
-
-test("loopWidth is 0 without a loop and grows with the loop label", () => {
-  const edges = [
-    { from: "a", to: "b", label: "a long label on another edge" },
-    { from: "a", to: "a", label: "retry" },
-  ];
-  assert.equal(loopWidth("b", edges), 0);
-  assert.ok(loopWidth("a", edges) > textWidth("retry", 11.5));
 });
 
 test("pairRoutes pairs each edge with the route at the same index", () => {

@@ -1,5 +1,6 @@
 import {
   readChoice,
+  readDirection,
   readFilledList,
   readHeader,
   readId,
@@ -19,7 +20,7 @@ export const LIMITS = Object.freeze({
   fields: 40,
   relations: 150,
 });
-const KEYS = ["entities", "relations"];
+const KEYS = ["direction", "entities", "relations"];
 export const FIELD_KEYS = /** @type {const} */ ([
   "none",
   "pk",
@@ -38,7 +39,7 @@ export const RELATION_KINDS = /** @type {const} */ ([
  * @typedef {{ name: string, type: string, key: (typeof FIELD_KEYS)[number] }} Field
  * @typedef {{ id: string, label: string, fields: Field[] }} Entity
  * @typedef {{ from: string, to: string, label: string, kind: (typeof RELATION_KINDS)[number] }} Relation
- * @typedef {{ title: string, entities: Entity[], relations: Relation[] }} Erd
+ * @typedef {{ title: string, direction: 'right' | 'down', entities: Entity[], relations: Relation[] }} Erd
  */
 
 /**
@@ -135,6 +136,7 @@ export function validateErd(input) {
   /** @type {Erd} */
   const erd = {
     title: readHeader(input, KEYS, problems),
+    direction: readDirection(input, problems),
     entities: readFilledList(
       input.entities,
       "$.entities",

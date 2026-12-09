@@ -204,3 +204,21 @@ export function readHeader(input, keys, problems) {
   }
   return readText(input.title, "$.title", 80, problems);
 }
+
+const DIRECTIONS = /** @type {const} */ (["right", "down"]);
+
+/**
+ * Reads the optional direction key of a document. Ranks advance to the right by default.
+ * @param {Fields} input
+ * @param {Problem[]} problems
+ * @returns {(typeof DIRECTIONS)[number]}
+ */
+export function readDirection(input, problems) {
+  return readChoice(
+    input.direction,
+    DIRECTIONS,
+    "right",
+    "$.direction",
+    problems,
+  );
+}

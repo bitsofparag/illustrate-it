@@ -1,5 +1,6 @@
 import {
   readChoice,
+  readDirection,
   readFilledList,
   readHeader,
   readId,
@@ -17,11 +18,11 @@ import { fail, ok } from "../result.mjs";
 /**
  * @typedef {{ id: string, label: string, note: string, final: boolean }} State
  * @typedef {{ from: string, to: string, label: string }} Transition
- * @typedef {{ title: string, start: string, states: State[], transitions: Transition[] }} StateMachine
+ * @typedef {{ title: string, direction: 'right' | 'down', start: string, states: State[], transitions: Transition[] }} StateMachine
  */
 
 export const LIMITS = Object.freeze({ states: 100, transitions: 300 });
-const KEYS = ["start", "states", "transitions"];
+const KEYS = ["direction", "start", "states", "transitions"];
 const STATE_KINDS = /** @type {const} */ (["normal", "final"]);
 
 /**
@@ -74,6 +75,7 @@ export function validateState(input) {
   /** @type {StateMachine} */
   const machine = {
     title: readHeader(input, KEYS, problems),
+    direction: readDirection(input, problems),
     start: readId(input.start, "$.start", problems),
     states: readFilledList(
       input.states,
