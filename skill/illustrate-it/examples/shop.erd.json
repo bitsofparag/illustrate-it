@@ -1,0 +1,55 @@
+{
+  "type": "erd",
+  "version": 1,
+  "title": "Shop schema",
+  "entities": [
+    {
+      "id": "customers",
+      "fields": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "email", "type": "text", "key": "unique" },
+        { "name": "created_at", "type": "timestamptz" }
+      ]
+    },
+    {
+      "id": "orders",
+      "fields": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "customer_id", "type": "uuid", "key": "fk" },
+        { "name": "status", "type": "text" },
+        { "name": "total_cents", "type": "bigint" }
+      ]
+    },
+    {
+      "id": "order_items",
+      "fields": [
+        { "name": "order_id", "type": "uuid", "key": "pk+fk" },
+        { "name": "product_id", "type": "uuid", "key": "pk+fk" },
+        { "name": "quantity", "type": "integer" }
+      ]
+    },
+    {
+      "id": "products",
+      "fields": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "category_id", "type": "uuid", "key": "fk" },
+        { "name": "name", "type": "text" }
+      ]
+    },
+    {
+      "id": "categories",
+      "fields": [
+        { "name": "id", "type": "uuid", "key": "pk" },
+        { "name": "parent_id", "type": "uuid", "key": "fk" },
+        { "name": "name", "type": "text" }
+      ]
+    }
+  ],
+  "relations": [
+    { "from": "customers", "to": "orders", "label": "places" },
+    { "from": "orders", "to": "order_items", "label": "contains" },
+    { "from": "products", "to": "order_items", "label": "sold as" },
+    { "from": "categories", "to": "products", "label": "groups" },
+    { "from": "categories", "to": "categories", "label": "parent of" }
+  ]
+}

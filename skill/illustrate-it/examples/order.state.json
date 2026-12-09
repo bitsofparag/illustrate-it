@@ -1,0 +1,24 @@
+{
+  "type": "state",
+  "version": 1,
+  "title": "Order lifecycle",
+  "start": "pending",
+  "states": [
+    { "id": "pending", "label": "Pending", "note": "awaits payment" },
+    { "id": "paid", "label": "Paid" },
+    { "id": "on-hold", "label": "On hold", "note": "manual review" },
+    { "id": "shipped", "label": "Shipped" },
+    { "id": "delivered", "label": "Delivered", "kind": "final" },
+    { "id": "cancelled", "label": "Cancelled", "kind": "final" }
+  ],
+  "transitions": [
+    { "from": "pending", "to": "paid", "label": "payment captured" },
+    { "from": "pending", "to": "pending", "label": "retry payment" },
+    { "from": "pending", "to": "cancelled", "label": "timeout" },
+    { "from": "paid", "to": "on-hold", "label": "flag" },
+    { "from": "on-hold", "to": "paid", "label": "release" },
+    { "from": "paid", "to": "shipped", "label": "dispatch" },
+    { "from": "on-hold", "to": "cancelled", "label": "reject" },
+    { "from": "shipped", "to": "delivered", "label": "confirm" }
+  ]
+}

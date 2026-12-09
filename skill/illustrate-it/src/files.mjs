@@ -48,6 +48,24 @@ async function nullWhenMissing(pending) {
 }
 
 /**
+ * Returns the real path of the working directory.
+ * Node.js issue 66812: the permission model denies a granted directory when another grant extends its path.
+ * In that case this function returns the given path. A given path that is not a real path makes each
+ * later containment check fail, so the fallback grants no access.
+ * @param {string} cwd
+ * @returns {Promise<string>}
+ */
+async function resolveRoot(cwd) {
+  try {
+    return await realpath(cwd);
+  } catch (error) {
+    const denied = error instanceof Error && "code" in error;
+    if (denied && error.code === "ERR_ACCESS_DENIED") return path.resolve(cwd);
+    throw error;
+  }
+}
+
+/**
  * @param {string} directory
  * @returns {Promise<string>}
  */
@@ -64,7 +82,7 @@ async function nearestExisting(directory) {
  * @returns {Promise<Result<string>>}
  */
 export async function readInput(cwd, inputPath) {
-  const root = await realpath(cwd);
+  const root = await resolveRoot(cwd);
   const real = await nullWhenMissing(realpath(path.resolve(root, inputPath)));
   if (real === null)
     return fail("NOT_FOUND", [
@@ -93,7 +111,7 @@ export async function readInput(cwd, inputPath) {
  * @returns {Promise<Result<string>>}
  */
 export async function writeOutput(cwd, outputPath, content) {
-  const root = await realpath(cwd);
+  const root = await resolveRoot(cwd);
   const target = path.resolve(root, outputPath);
   if (!FORMATS.includes(path.extname(target))) {
     const message = "The output file name must end with .html or .svg.";

@@ -1,5 +1,4 @@
-/** @import { Flow } from '../flow/validate.mjs' */
-/** @import { Vertex } from './graph.mjs' */
+/** @import { Graph, Vertex } from './graph.mjs' */
 
 /** @typedef {{ low: number, high: number }} Span */
 
@@ -11,7 +10,7 @@ function measureGroupSpans(layers) {
   /** @type {Map<string, Span>} */
   const spans = new Map();
   for (const vertex of layers.flat()) {
-    const group = vertex.node?.group ?? "";
+    const group = vertex.group;
     if (group === "") continue;
     const span = spans.get(group) ?? { low: vertex.rank, high: vertex.rank };
     spans.set(group, {
@@ -43,17 +42,17 @@ function firstFreeTrack(taken, span) {
  * A vertex without a group receives the first track in which no group spans its rank.
  * Group rectangles in one track do not share a rank, so no rectangle covers a non-member node.
  * An edge carrier receives the track of the node at the end of its chain.
- * @param {Flow} flow
+ * @param {Graph} graph
  * @param {Vertex[][]} layers
  * @param {Vertex[][]} chains
  */
-export function assignTracks(flow, layers, chains) {
+export function assignTracks(graph, layers, chains) {
   const spans = measureGroupSpans(layers);
   /** @type {Span[][]} */
   const taken = [];
   /** @type {Map<string, number>} */
   const trackOfGroup = new Map();
-  for (const group of flow.groups) {
+  for (const group of graph.groups) {
     const span = spans.get(group.id);
     if (span === undefined) continue;
     const track = firstFreeTrack(taken, span);
@@ -61,13 +60,13 @@ export function assignTracks(flow, layers, chains) {
     trackOfGroup.set(group.id, track);
   }
   for (const vertex of layers.flat()) {
-    const group = vertex.node?.group ?? "";
+    const group = vertex.group;
     const own = { low: vertex.rank, high: vertex.rank };
     vertex.track = trackOfGroup.get(group) ?? firstFreeTrack(taken, own);
   }
   for (const chain of chains) {
     const end = chain.at(-1);
     for (const vertex of chain)
-      if (vertex.node === null && end !== undefined) vertex.track = end.track;
+      if (vertex.carrier && end !== undefined) vertex.track = end.track;
   }
 }

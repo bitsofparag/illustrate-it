@@ -27,6 +27,17 @@ const DIAGRAM = [
   ".kind-queue .dot{fill:var(--queue)}",
   ".kind-actor .dot{fill:var(--actor)}",
   ".kind-external .dot{fill:var(--external)}",
+  ".anchor-start{text-anchor:start}",
+  ".anchor-end{text-anchor:end}",
+  ".centered{text-anchor:middle}",
+  ".tick{fill:none;stroke:var(--line);stroke-width:1.2}",
+  ".lifeline{fill:none;stroke:var(--rule);stroke-width:1.4;stroke-dasharray:3 5}",
+  ".ring{fill:none;stroke:var(--rule);stroke-width:1.2}",
+  ".start-dot{fill:var(--ink)}",
+  ".rule{fill:none;stroke:var(--rule);stroke-width:1}",
+  ".key{font-size:10px;font-weight:600;letter-spacing:.06em;fill:var(--service)}",
+  ".field{font-size:13px;fill:var(--ink)}",
+  ".type{font-size:12px;fill:var(--muted);text-anchor:end}",
 ].join("\n");
 
 const PAGE = [

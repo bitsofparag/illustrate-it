@@ -1,0 +1,34 @@
+{
+  "type": "sequence",
+  "version": 1,
+  "title": "Checkout: place an order",
+  "participants": [
+    { "id": "shopper", "label": "Shopper", "kind": "actor" },
+    { "id": "web", "label": "Web app" },
+    { "id": "orders", "label": "Orders API" },
+    { "id": "db", "label": "PostgreSQL", "kind": "store" },
+    { "id": "jobs", "label": "Job queue", "kind": "queue" },
+    { "id": "pay", "label": "Payment provider", "kind": "external" }
+  ],
+  "messages": [
+    { "from": "shopper", "to": "web", "label": "click Pay" },
+    { "from": "web", "to": "orders", "label": "POST /orders" },
+    { "from": "orders", "to": "orders", "label": "validate cart" },
+    { "from": "orders", "to": "pay", "label": "authorize card" },
+    {
+      "from": "pay",
+      "to": "orders",
+      "label": "authorization id",
+      "line": "dashed"
+    },
+    { "from": "orders", "to": "db", "label": "INSERT order" },
+    { "from": "orders", "to": "jobs", "label": "enqueue fulfilment" },
+    { "from": "orders", "to": "web", "label": "201 Created", "line": "dashed" },
+    {
+      "from": "web",
+      "to": "shopper",
+      "label": "show receipt",
+      "line": "dashed"
+    }
+  ]
+}

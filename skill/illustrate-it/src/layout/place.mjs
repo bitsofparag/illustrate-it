@@ -1,8 +1,6 @@
-import { textWidth } from "../render/text.mjs";
 import { need } from "./graph.mjs";
 import { mean } from "./order.mjs";
 
-/** @import { FlowNode } from '../flow/validate.mjs' */
 /** @import { Vertex, Links } from './graph.mjs' */
 
 /** @typedef {{ x: number, y: number, w: number, h: number }} Box */
@@ -15,18 +13,6 @@ export const SPACING = Object.freeze({
   margin: 56,
 });
 const RELAX_PASSES = 8;
-
-/**
- * @param {FlowNode} node
- * @returns {{ w: number, h: number }}
- */
-export function measureNode(node) {
-  const text = Math.max(textWidth(node.label, 14), textWidth(node.note, 12));
-  return {
-    w: Math.max(120, Math.ceil(text) + 46),
-    h: node.note === "" ? 42 : 58,
-  };
-}
 
 /**
  * Returns the start offset of each track. A track is as large as its largest stack in one layer.

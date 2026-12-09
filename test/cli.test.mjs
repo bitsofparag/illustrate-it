@@ -1,14 +1,27 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFile, readFile, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  cp,
+  mkdir,
+  readFile,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { run } from "../skill/illustrate-it/src/cli.mjs";
-import { EXAMPLE, SKILL_DIR, withTempDir } from "./helpers.mjs";
+import {
+  EXAMPLES,
+  SKILL_DIR,
+  TYPES,
+  examplePath,
+  withTempDir,
+} from "./helpers.mjs";
 
 async function withExample(callback) {
   await withTempDir(async (work) => {
-    await copyFile(EXAMPLE, path.join(work, "in.flow.json"));
+    await copyFile(examplePath("flow"), path.join(work, "in.flow.json"));
     await callback(work);
   });
 }
@@ -43,6 +56,20 @@ test("render writes a standalone SVG file when the output name ends with .svg", 
   });
 });
 
+test("render writes an HTML page for the example of each diagram type", async () => {
+  await withTempDir(async (work) => {
+    for (const type of TYPES) {
+      await copyFile(examplePath(type), path.join(work, EXAMPLES[type]));
+      const argv = ["render", EXAMPLES[type], `out/${type}.html`];
+      const { exitCode, output } = await run(argv, work);
+      assert.equal(exitCode, 0, JSON.stringify(output.error));
+      assert.deepEqual(output.data.warnings, []);
+      const html = await readFile(output.data.output, "utf8");
+      assert.ok(html.startsWith("<!doctype html>"), type);
+    }
+  });
+});
+
 test("validate reports the summary and writes no file", async () => {
   await withExample(async (work) => {
     const { exitCode, output } = await run(["validate", "in.flow.json"], work);
@@ -61,7 +88,7 @@ test("a failed command returns exit code 1 and the error envelope", async () => 
       [
         ["render", "wrong.json", "out.html"],
         "VALIDATION_ERROR",
-        "flow/bad-version",
+        "input/bad-version",
       ],
       [["render", "none.json", "out.html"], "NOT_FOUND", "path/not-found"],
       [["validate", "../x.json"], "NOT_FOUND", "path/not-found"],
@@ -91,22 +118,75 @@ test("an unexpected exception becomes an INTERNAL_ERROR envelope", async () => {
   assert.equal(output.error.code, "INTERNAL_ERROR");
 });
 
-test("the command in SKILL.md runs under the Node permission model", async () => {
-  await withExample(async (work) => {
-    const flags = [
-      "--permission",
-      `--allow-fs-read=${SKILL_DIR}`,
-      `--allow-fs-read=${work}`,
-      `--allow-fs-write=${work}`,
-    ];
-    const bin = path.join(SKILL_DIR, "bin", "illustrate.mjs");
-    const child = spawnSync(
-      process.execPath,
-      [...flags, bin, "render", "in.flow.json", "out/diagram.html"],
-      { cwd: work, encoding: "utf8" },
-    );
-    assert.equal(child.status, 0, child.stdout + child.stderr);
-    assert.equal(JSON.parse(child.stdout).success, true);
-    assert.equal(child.stderr, "");
+/** Runs the render command of SKILL.md. readGrants holds the read paths in flag order. */
+function renderUnderPermission(skillDir, work, readGrants, output) {
+  const flags = [
+    "--permission",
+    ...readGrants.map((granted) => `--allow-fs-read=${granted}`),
+    `--allow-fs-write=${path.join(work, ".illustrate-it")}`,
+  ];
+  const bin = path.join(skillDir, "bin", "illustrate.mjs");
+  const argv = ["render", ".illustrate-it/in.state.json", output];
+  return spawnSync(process.execPath, [...flags, bin, ...argv], {
+    cwd: work,
+    encoding: "utf8",
+  });
+}
+
+/** Creates a working directory with one input document and a copy of the skill. */
+async function installSkill(root, workName, skillName) {
+  const base = await realpath(root);
+  const [work, skillDir] = [
+    path.join(base, workName),
+    path.join(base, skillName),
+  ];
+  await mkdir(path.join(work, ".illustrate-it"), { recursive: true });
+  await cp(SKILL_DIR, skillDir, { recursive: true });
+  const input = path.join(work, ".illustrate-it", "in.state.json");
+  await copyFile(examplePath("state"), input);
+  return { work, skillDir };
+}
+
+// Node.js denies a granted directory when another grant extends its path (nodejs/node issue 66812).
+// Each layout places the skill directory at a different position relative to the working directory.
+const INSTALL_LAYOUTS = {
+  "outside the working directory": ["project", "elsewhere/skill"],
+  "inside the working directory": ["project", "project/.agents/skills/it"],
+  "beside the working directory with a longer name": ["app", "app-skill"],
+  "beside the working directory with a shorter name": ["app-work", "app"],
+};
+
+for (const [name, [workName, skillName]] of Object.entries(INSTALL_LAYOUTS)) {
+  test(`the command in SKILL.md runs under the Node permission model with the skill ${name}`, async () => {
+    await withTempDir(async (root) => {
+      const { work, skillDir } = await installSkill(root, workName, skillName);
+      const orders = [
+        [work, skillDir],
+        [skillDir, work],
+      ];
+      for (const readGrants of orders) {
+        const output = ".illustrate-it/out.html";
+        const child = renderUnderPermission(skillDir, work, readGrants, output);
+        assert.equal(child.status, 0, child.stdout + child.stderr);
+        assert.equal(JSON.parse(child.stdout).success, true);
+        assert.equal(child.stderr, "");
+      }
+    });
+  });
+}
+
+test("the permission model denies a write outside the granted directory", async () => {
+  await withTempDir(async (root) => {
+    const { work, skillDir } = await installSkill(root, "project", "skill");
+    const grants = [work, skillDir];
+    const child = renderUnderPermission(skillDir, work, grants, "escape.html");
+    const output = JSON.parse(child.stdout);
+    assert.equal(child.status, 1);
+    assert.equal(output.error.code, "FORBIDDEN");
+    assert.equal(output.error.details[0].code, "cli/permission");
+    assert.ok(output.error.details[0].path.startsWith(work));
+    await assert.rejects(readFile(path.join(work, "escape.html")), {
+      code: "ENOENT",
+    });
   });
 });

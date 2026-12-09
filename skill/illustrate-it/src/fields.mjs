@@ -1,6 +1,6 @@
-import { problem } from "../result.mjs";
+import { problem } from "./result.mjs";
 
-/** @import { Problem } from '../result.mjs' */
+/** @import { Problem } from './result.mjs' */
 
 /** @typedef {Record<string, unknown>} Fields */
 
@@ -39,9 +39,9 @@ export function isRecord(value) {
 export function rejectUnknownKeys(record, allowed, path, problems) {
   for (const key of Object.keys(record)) {
     if (allowed.includes(key)) continue;
-    const message = `This key is not part of the flow format. Allowed keys: ${allowed.join(", ")}.`;
+    const message = `This key is not allowed here. Allowed keys: ${allowed.join(", ")}.`;
     problems.push(
-      problem("flow/unknown-key", `${path}.${key.slice(0, 40)}`, message),
+      problem("input/unknown-key", `${path}.${key.slice(0, 40)}`, message),
     );
   }
 }
@@ -56,7 +56,7 @@ export function rejectUnknownKeys(record, allowed, path, problems) {
 export function readText(value, path, max, problems) {
   if (typeof value !== "string") {
     problems.push(
-      problem("flow/not-text", path, "The value must be a string."),
+      problem("input/not-text", path, "The value must be a string."),
     );
     return "";
   }
@@ -65,7 +65,7 @@ export function readText(value, path, max, problems) {
   if (length === 0 || length > max) {
     problems.push(
       problem(
-        "flow/text-length",
+        "input/text-length",
         path,
         `The text must have 1 to ${max} characters. It has ${length}.`,
       ),
@@ -74,7 +74,7 @@ export function readText(value, path, max, problems) {
   if (hasUnsafeCharacter(text) || !text.isWellFormed()) {
     const message =
       "The text contains a control character, a line break, or an unpaired surrogate.";
-    problems.push(problem("flow/text-characters", path, message));
+    problems.push(problem("input/text-characters", path, message));
   }
   return text;
 }
@@ -99,7 +99,7 @@ export function readOptionalText(value, path, max, problems) {
 export function readId(value, path, problems) {
   if (typeof value === "string" && ID.test(value)) return value;
   problems.push(
-    problem("flow/bad-id", path, "An id must match ^[a-z][a-z0-9_-]{0,39}$."),
+    problem("input/bad-id", path, "An id must match ^[a-z][a-z0-9_-]{0,39}$."),
   );
   return "";
 }
@@ -119,7 +119,7 @@ export function readChoice(value, choices, fallback, path, problems) {
   if (found !== undefined) return found;
   problems.push(
     problem(
-      "flow/bad-choice",
+      "input/bad-choice",
       path,
       `The value must be one of: ${choices.join(", ")}.`,
     ),
@@ -139,14 +139,14 @@ export function readChoice(value, choices, fallback, path, problems) {
 export function readList(value, path, max, readItem, problems) {
   if (!Array.isArray(value)) {
     problems.push(
-      problem("flow/not-list", path, "The value must be a JSON array."),
+      problem("input/not-list", path, "The value must be a JSON array."),
     );
     return [];
   }
   if (value.length > max) {
     problems.push(
       problem(
-        "flow/too-many",
+        "input/too-many",
         path,
         `The list holds ${value.length} items. The limit is ${max}.`,
       ),
@@ -158,11 +158,49 @@ export function readList(value, path, max, readItem, problems) {
     if (isRecord(item)) return [readItem(item, itemPath, problems)];
     problems.push(
       problem(
-        "flow/not-object",
+        "input/not-object",
         itemPath,
         "Each list item must be a JSON object.",
       ),
     );
     return [];
   });
+}
+
+/**
+ * @template T
+ * @param {unknown} value
+ * @param {string} path
+ * @param {number} max
+ * @param {(item: Fields, path: string, problems: Problem[]) => T} readItem
+ * @param {Problem[]} problems
+ * @returns {T[]}
+ */
+export function readFilledList(value, path, max, readItem, problems) {
+  if (Array.isArray(value) && value.length === 0) {
+    const message = "The list needs at least one item.";
+    problems.push(problem("input/empty-list", path, message));
+  }
+  return readList(value, path, max, readItem, problems);
+}
+
+/**
+ * Checks the keys that every diagram type shares. Returns the title.
+ * @param {Fields} input
+ * @param {readonly string[]} keys - the keys of one diagram type.
+ * @param {Problem[]} problems
+ * @returns {string}
+ */
+export function readHeader(input, keys, problems) {
+  rejectUnknownKeys(
+    input,
+    ["type", "version", "title", ...keys],
+    "$",
+    problems,
+  );
+  if (input.version !== 1) {
+    const message = "The version must be the number 1.";
+    problems.push(problem("input/bad-version", "$.version", message));
+  }
+  return readText(input.title, "$.title", 80, problems);
 }

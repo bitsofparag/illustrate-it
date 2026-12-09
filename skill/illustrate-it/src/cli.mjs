@@ -1,27 +1,25 @@
 import path from "node:path";
+import { buildDrawing } from "./diagrams.mjs";
 import { readInput, writeOutput } from "./files.mjs";
-import { validateFlow } from "./flow/validate.mjs";
-import { layoutFlow } from "./layout/layout.mjs";
 import { renderHtml } from "./render/html.mjs";
 import { renderSvg } from "./render/svg.mjs";
 import { fail, ok, problem } from "./result.mjs";
 
-/** @import { Flow } from './flow/validate.mjs' */
-/** @import { Layout } from './layout/layout.mjs' */
+/** @import { Drawing } from './render/svg.mjs' */
 /** @import { Result } from './result.mjs' */
 
 /** @typedef {Result<Record<string, unknown>>} CommandResult */
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 const USAGE =
   "Usage: illustrate validate <input.json> | illustrate render <input.json> <output.html|output.svg>";
 
 /**
  * @param {string} cwd
  * @param {string} inputPath
- * @returns {Promise<Result<{ flow: Flow, layout: Layout }>>}
+ * @returns {Promise<Result<Drawing>>}
  */
-async function loadFlow(cwd, inputPath) {
+async function loadDrawing(cwd, inputPath) {
   const text = await readInput(cwd, inputPath);
   if (!text.ok) return text;
   /** @type {unknown} */
@@ -31,28 +29,16 @@ async function loadFlow(cwd, inputPath) {
   } catch (error) {
     const reason =
       error instanceof Error ? error.message : "unknown parser error";
-    return fail("VALIDATION_ERROR", [
-      problem("json/parse", "$", `The input file is not valid JSON: ${reason}`),
-    ]);
+    const message = `The input file is not valid JSON: ${reason}`;
+    return fail("VALIDATION_ERROR", [problem("json/parse", "$", message)]);
   }
-  const flow = validateFlow(parsed);
-  if (!flow.ok) return flow;
-  return ok({ flow: flow.value, layout: layoutFlow(flow.value) });
+  return buildDrawing(parsed);
 }
 
-/**
- * @param {Flow} flow
- * @param {Layout} layout
- */
-function summarize(flow, layout) {
-  return {
-    nodes: flow.nodes.length,
-    edges: flow.edges.length,
-    groups: flow.groups.length,
-    width: layout.width,
-    height: layout.height,
-    warnings: layout.warnings,
-  };
+/** @param {Drawing} drawing */
+function summarize(drawing) {
+  const { summary, width, height, warnings } = drawing;
+  return { ...summary, width, height, warnings };
 }
 
 /**
@@ -62,18 +48,16 @@ function summarize(flow, layout) {
  * @returns {Promise<CommandResult>}
  */
 async function render(cwd, inputPath, outputPath) {
-  const loaded = await loadFlow(cwd, inputPath);
-  if (!loaded.ok) return loaded;
-  const { flow, layout } = loaded.value;
+  const drawing = await loadDrawing(cwd, inputPath);
+  if (!drawing.ok) return drawing;
   const standalone = path.extname(outputPath) === ".svg";
-  const svg = renderSvg(flow, layout, standalone);
-  const written = await writeOutput(
-    cwd,
-    outputPath,
-    standalone ? `${svg}\n` : renderHtml(flow, svg, VERSION),
-  );
+  const svg = renderSvg(drawing.value, standalone);
+  const content = standalone
+    ? `${svg}\n`
+    : renderHtml(drawing.value, svg, VERSION);
+  const written = await writeOutput(cwd, outputPath, content);
   if (!written.ok) return written;
-  return ok({ output: written.value, ...summarize(flow, layout) });
+  return ok({ output: written.value, ...summarize(drawing.value) });
 }
 
 /**
@@ -88,10 +72,8 @@ async function dispatch(argv, cwd) {
     inputPath !== undefined &&
     outputPath === undefined
   ) {
-    const loaded = await loadFlow(cwd, inputPath);
-    return loaded.ok
-      ? ok(summarize(loaded.value.flow, loaded.value.layout))
-      : loaded;
+    const drawing = await loadDrawing(cwd, inputPath);
+    return drawing.ok ? ok(summarize(drawing.value)) : drawing;
   }
   if (
     command === "render" &&
@@ -102,6 +84,28 @@ async function dispatch(argv, cwd) {
     return render(cwd, inputPath, outputPath);
   }
   return fail("VALIDATION_ERROR", [problem("cli/usage", "$", USAGE)]);
+}
+
+/**
+ * Converts an exception into a failure. Node.js throws ERR_ACCESS_DENIED under the permission model.
+ * @param {unknown} error
+ * @returns {CommandResult}
+ */
+function describeException(error) {
+  const known = error instanceof Error ? error : new Error("unknown error");
+  if ("code" in known && known.code === "ERR_ACCESS_DENIED") {
+    const shown =
+      "resource" in known && typeof known.resource === "string"
+        ? known.resource
+        : "$";
+    const message =
+      "The Node.js permission flags of this command do not cover this path. " +
+      "Keep the input and the output inside .illustrate-it in the working directory.";
+    return fail("FORBIDDEN", [problem("cli/permission", shown, message)]);
+  }
+  return fail("INTERNAL_ERROR", [
+    problem("cli/unexpected", "$", known.message),
+  ]);
 }
 
 /**
@@ -117,8 +121,7 @@ export async function run(argv, cwd) {
   try {
     result = await dispatch(argv, cwd);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : "unknown error";
-    result = fail("INTERNAL_ERROR", [problem("cli/unexpected", "$", reason)]);
+    result = describeException(error);
   }
   if (result.ok)
     return { exitCode: 0, output: { success: true, data: result.value, meta } };

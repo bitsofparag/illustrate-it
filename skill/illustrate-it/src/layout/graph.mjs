@@ -1,9 +1,16 @@
-/** @import { Flow, FlowNode } from '../flow/validate.mjs' */
+/**
+ * The layout reads a Graph. Each diagram type converts its own model into a Graph.
+ * @typedef {{ id: string, group: string, w: number, h: number }} GraphNode
+ * @typedef {{ from: string, to: string, label: string }} GraphEdge
+ * @typedef {{ id: string, label: string }} GraphGroup
+ * @typedef {{ direction: 'right' | 'down', groups: GraphGroup[], nodes: GraphNode[], edges: GraphEdge[] }} Graph
+ */
 
 /**
- * A Vertex occupies one position in one rank. A Vertex with node === null carries an edge across a rank.
+ * A Vertex occupies one position in one rank. A carrier Vertex carries an edge across a rank.
  * assignTracks sets the track field. A track is one band that runs along the rank axis.
- * @typedef {{ key: string, rank: number, track: number, w: number, h: number, node: FlowNode | null }} Vertex
+ * An Arc is one edge that connects two different nodes, oriented from the lower rank.
+ * @typedef {{ key: string, rank: number, track: number, w: number, h: number, group: string, carrier: boolean }} Vertex
  * @typedef {{ tail: string, head: string, index: number, reversed: boolean }} Arc
  * @typedef {{ before: Map<string, string[]>, after: Map<string, string[]> }} Links
  */
@@ -41,27 +48,28 @@ export function pairs(items) {
 
 /**
  * @template T
- * @param {Flow} flow
+ * @param {Graph} graph
  * @returns {Map<string, T[]>}
  */
-function listPerNode(flow) {
+function listPerNode(graph) {
   /** @type {Map<string, T[]>} */
   const lists = new Map();
-  for (const node of flow.nodes) lists.set(node.id, []);
+  for (const node of graph.nodes) lists.set(node.id, []);
   return lists;
 }
 
 /**
  * Returns the index of each edge that closes a cycle. Reversing these edges leaves an acyclic graph.
- * @param {Flow} flow
+ * @param {Graph} graph
  * @returns {Set<number>}
  */
-function findBackEdges(flow) {
+function findBackEdges(graph) {
   /** @type {Map<string, { to: string, index: number }[]>} */
-  const outgoing = listPerNode(flow);
-  flow.edges.forEach((edge, index) =>
-    need(outgoing, edge.from).push({ to: edge.to, index }),
-  );
+  const outgoing = listPerNode(graph);
+  graph.edges.forEach((edge, index) => {
+    if (edge.from !== edge.to)
+      need(outgoing, edge.from).push({ to: edge.to, index });
+  });
   /** @type {Map<string, 'open' | 'done'>} */
   const state = new Map();
   /** @type {Set<number>} */
@@ -76,36 +84,34 @@ function findBackEdges(flow) {
     }
     state.set(id, "done");
   };
-  for (const node of flow.nodes) if (!state.has(node.id)) visit(node.id);
+  for (const node of graph.nodes) if (!state.has(node.id)) visit(node.id);
   return back;
 }
 
 /**
- * @param {Flow} flow
+ * Returns one Arc per edge. An edge from a node to the same node has no Arc.
+ * @param {Graph} graph
  * @returns {Arc[]}
  */
-export function orientEdges(flow) {
-  const back = findBackEdges(flow);
-  return flow.edges.map((edge, index) => {
+export function orientEdges(graph) {
+  const back = findBackEdges(graph);
+  return graph.edges.flatMap((edge, index) => {
+    if (edge.from === edge.to) return [];
     const reversed = back.has(index);
-    return {
-      tail: reversed ? edge.to : edge.from,
-      head: reversed ? edge.from : edge.to,
-      index,
-      reversed,
-    };
+    const [tail, head] = reversed ? [edge.to, edge.from] : [edge.from, edge.to];
+    return [{ tail, head, index, reversed }];
   });
 }
 
 /**
  * Gives each node the length of the longest arc path that ends at it.
- * @param {Flow} flow
+ * @param {Graph} graph
  * @param {Arc[]} arcs
  * @returns {Map<string, number>}
  */
-export function assignRanks(flow, arcs) {
+export function assignRanks(graph, arcs) {
   /** @type {Map<string, string[]>} */
-  const incoming = listPerNode(flow);
+  const incoming = listPerNode(graph);
   for (const arc of arcs) need(incoming, arc.head).push(arc.tail);
   /** @type {Map<string, number>} */
   const ranks = new Map();
@@ -120,54 +126,52 @@ export function assignRanks(flow, arcs) {
     ranks.set(id, rank);
     return rank;
   };
-  for (const node of flow.nodes) rankOf(node.id);
+  for (const node of graph.nodes) rankOf(node.id);
   return ranks;
 }
 
 /**
- * @param {Flow} flow
- * @param {(node: FlowNode) => { w: number, h: number }} measure
+ * @param {string} key
+ * @param {number} rank
+ * @param {{ w: number, h: number, group: string }} shape
+ * @param {boolean} carrier
+ * @returns {Vertex}
+ */
+function vertex(key, rank, shape, carrier) {
+  return { key, rank, track: 0, ...shape, carrier };
+}
+
+/**
+ * Returns the layers, the Arc list, and one chain of vertices per Arc.
+ * @param {Graph} graph
  * @returns {{ layers: Vertex[][], chains: Vertex[][], arcs: Arc[] }}
  */
-export function buildLayers(flow, measure) {
-  const arcs = orientEdges(flow);
-  const ranks = assignRanks(flow, arcs);
+export function buildLayers(graph) {
+  const arcs = orientEdges(graph);
+  const ranks = assignRanks(graph, arcs);
   /** @type {Vertex[][]} */
   const layers = [];
   /** @type {Map<string, Vertex>} */
   const byId = new Map();
-  /** @param {Vertex} vertex */
-  const add = (vertex) => {
-    (layers[vertex.rank] ??= []).push(vertex);
-    return vertex;
+  /** @param {Vertex} added */
+  const add = (added) => {
+    (layers[added.rank] ??= []).push(added);
+    return added;
   };
-  for (const node of flow.nodes) {
+  for (const node of graph.nodes) {
+    const { w, h, group } = node;
     byId.set(
       node.id,
-      add({
-        key: node.id,
-        rank: need(ranks, node.id),
-        track: 0,
-        ...measure(node),
-        node,
-      }),
+      add(vertex(node.id, need(ranks, node.id), { w, h, group }, false)),
     );
   }
+  const carrier = { w: CARRIER_SIZE, h: CARRIER_SIZE, group: "" };
   const chains = arcs.map((arc) => {
     const tail = need(byId, arc.tail);
     const head = need(byId, arc.head);
     const chain = [tail];
     for (let rank = tail.rank + 1; rank < head.rank; rank += 1) {
-      chain.push(
-        add({
-          key: `#${arc.index}.${rank}`,
-          rank,
-          track: 0,
-          w: CARRIER_SIZE,
-          h: CARRIER_SIZE,
-          node: null,
-        }),
-      );
+      chain.push(add(vertex(`#${arc.index}.${rank}`, rank, carrier, true)));
     }
     return [...chain, head];
   });

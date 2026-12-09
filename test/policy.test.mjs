@@ -39,7 +39,7 @@ function importsOf(text) {
 }
 
 test("the package holds source files to check", () => {
-  assert.ok(sources.length >= 10);
+  assert.ok(sources.length >= 25);
   assert.ok(files.some((file) => file.relative === "SKILL.md"));
 });
 
@@ -101,7 +101,8 @@ test("PERSISTENCE: no file names an agent configuration file or a home directory
 test("OBFUSCATION: each file is short, readable text of an allowed type", () => {
   for (const file of files) {
     assert.ok(
-      ALLOWED_EXTENSIONS.includes(path.extname(file.relative)),
+      file.relative === "LICENSE" ||
+        ALLOWED_EXTENSIONS.includes(path.extname(file.relative)),
       file.relative,
     );
     assert.doesNotMatch(file.relative, /(^|\/)(vendor|node_modules|dist)\//);

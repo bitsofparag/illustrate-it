@@ -1,18 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { validateFlow } from "../skill/illustrate-it/src/flow/validate.mjs";
-import { layoutFlow } from "../skill/illustrate-it/src/layout/layout.mjs";
+import { need } from "../skill/illustrate-it/src/layout/graph.mjs";
+import { layoutGraph } from "../skill/illustrate-it/src/layout/layout.mjs";
+import {
+  loopWidth,
+  pairRoutes,
+} from "../skill/illustrate-it/src/layout/route.mjs";
+import { measureCard } from "../skill/illustrate-it/src/render/shapes.mjs";
 import { textWidth } from "../skill/illustrate-it/src/render/text.mjs";
-import { flowWith, loadExample } from "./helpers.mjs";
+import { loadExample } from "./helpers.mjs";
 
-function layoutOf(input) {
-  const result = validateFlow(input);
-  assert.equal(result.ok, true, JSON.stringify(result.problems));
-  return layoutFlow(result.value);
+/** Builds a graph of cards. Each edge is [from, to] or [from, to, label]. */
+function graphOf(ids, edges, changes = {}) {
+  return {
+    direction: "right",
+    groups: [],
+    nodes: ids.map((id) => ({ id, group: "", w: 120, h: 42 })),
+    edges: edges.map(([from, to, label = ""]) => ({ from, to, label })),
+    ...changes,
+  };
 }
 
-function boxOf(layout, id) {
-  return layout.nodes.find((placed) => placed.node.id === id).box;
+async function exampleGraph() {
+  const flow = validateFlow(await loadExample("flow")).value;
+  const nodes = flow.nodes.map((node) => ({
+    id: node.id,
+    group: node.group,
+    ...measureCard(node.label, node.note),
+  }));
+  return { ...flow, nodes };
 }
 
 function overlaps(a, b) {
@@ -21,108 +38,210 @@ function overlaps(a, b) {
   );
 }
 
-function assertNoNodeOverlap(layout) {
-  layout.nodes.forEach((first, index) => {
-    for (const second of layout.nodes.slice(index + 1)) {
+function assertNoNodeOverlap(graph, layout) {
+  graph.nodes.forEach((first, index) => {
+    for (const second of graph.nodes.slice(index + 1)) {
+      const pair = [
+        need(layout.boxes, first.id),
+        need(layout.boxes, second.id),
+      ];
       assert.equal(
-        overlaps(first.box, second.box),
+        overlaps(...pair),
         false,
-        `${first.node.id} overlaps ${second.node.id}`,
+        `${first.id} overlaps ${second.id}`,
       );
     }
   });
 }
 
-test("layoutFlow places the head of each edge after its tail along x", async () => {
-  const layout = layoutOf(await loadExample());
-  for (const { edge } of layout.edges) {
-    assert.ok(
-      boxOf(layout, edge.to).x > boxOf(layout, edge.from).x,
-      `${edge.from} -> ${edge.to}`,
-    );
+test("layoutGraph places the head of each edge after its tail along x", async () => {
+  const graph = await exampleGraph();
+  const layout = layoutGraph(graph);
+  for (const edge of graph.edges) {
+    const [from, to] = [
+      need(layout.boxes, edge.from),
+      need(layout.boxes, edge.to),
+    ];
+    assert.ok(to.x > from.x, `${edge.from} -> ${edge.to}`);
   }
-  assertNoNodeOverlap(layout);
+  assertNoNodeOverlap(graph, layout);
 });
 
-test("layoutFlow keeps every box inside the canvas", async () => {
-  const layout = layoutOf(await loadExample());
-  for (const { box } of [...layout.nodes, ...layout.groups]) {
-    assert.ok(
-      box.x >= 0 &&
-        box.y >= 0 &&
-        box.x + box.w <= layout.width &&
-        box.y + box.h <= layout.height,
-    );
+test("layoutGraph keeps every box and every route point inside the canvas", async () => {
+  const graph = await exampleGraph();
+  const layout = layoutGraph(graph);
+  const boxes = [
+    ...layout.boxes.values(),
+    ...layout.groups.map((placed) => placed.box),
+  ];
+  for (const box of boxes) {
+    assert.ok(box.x >= 0 && box.y >= 0);
+    assert.ok(box.x + box.w <= layout.width && box.y + box.h <= layout.height);
+  }
+  for (const point of layout.routes.flatMap((route) => route.points)) {
+    assert.ok(point.x >= 0 && point.x <= layout.width);
+    assert.ok(point.y >= 0 && point.y <= layout.height);
   }
 });
 
-test("layoutFlow keeps group rectangles clear of non-member nodes", async () => {
-  const layout = layoutOf(await loadExample());
+test("layoutGraph keeps group rectangles clear of non-member nodes", async () => {
+  const graph = await exampleGraph();
+  const layout = layoutGraph(graph);
   assert.deepEqual(layout.warnings, []);
+  assert.equal(layout.groups.length, 3);
   for (const { group, box } of layout.groups) {
-    for (const placed of layout.nodes.filter(
-      (entry) => entry.node.group !== group.id,
+    for (const node of graph.nodes.filter(
+      (entry) => entry.group !== group.id,
     )) {
-      assert.equal(
-        overlaps(box, placed.box),
-        false,
-        `${group.id} covers ${placed.node.id}`,
-      );
+      const covered = overlaps(box, need(layout.boxes, node.id));
+      assert.equal(covered, false, `${group.id} covers ${node.id}`);
     }
   }
 });
 
-test("layoutFlow advances ranks along y when the direction is down", () => {
-  const layout = layoutOf(
-    flowWith({
-      direction: "down",
-      edges: [{ from: "a", to: "b", label: "calls" }],
-    }),
+test("layoutGraph advances ranks along y when the direction is down", () => {
+  const layout = layoutGraph(
+    graphOf(["a", "b"], [["a", "b", "calls"]], { direction: "down" }),
   );
   assert.equal(layout.horizontal, false);
-  assert.ok(boxOf(layout, "b").y > boxOf(layout, "a").y);
+  assert.ok(need(layout.boxes, "b").y > need(layout.boxes, "a").y);
 });
 
-test("layoutFlow terminates on a cycle and draws the closing edge backward", () => {
-  const nodes = ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase() }));
-  const edges = [
-    { from: "a", to: "b" },
-    { from: "b", to: "c" },
-    { from: "c", to: "a" },
-  ];
-  const layout = layoutOf(flowWith({ nodes, edges }));
-  const closing = layout.edges[2].points;
-  assert.ok(closing[0].x > closing.at(-1).x);
-  assertNoNodeOverlap(layout);
-});
-
-test("layoutFlow routes an edge that skips a rank through one carrier point", () => {
-  const nodes = ["a", "b", "c"].map((id) => ({ id, label: id.toUpperCase() }));
-  const edges = [
-    { from: "a", to: "b" },
-    { from: "b", to: "c" },
-    { from: "a", to: "c" },
-  ];
-  const layout = layoutOf(flowWith({ nodes, edges }));
-  assert.equal(layout.edges[2].points.length, 3);
-  assert.equal(layout.edges[0].points.length, 2);
-});
-
-test("layoutFlow handles one node, no edges, and a group without members", () => {
-  const layout = layoutOf(
-    flowWith({
-      nodes: [{ id: "a", label: "A" }],
-      edges: [],
-      groups: [{ id: "g", label: "Empty" }],
-    }),
+test("layoutGraph terminates on a cycle and draws the closing edge backward", () => {
+  const graph = graphOf(
+    ["a", "b", "c"],
+    [
+      ["a", "b"],
+      ["b", "c"],
+      ["c", "a"],
+    ],
   );
-  assert.equal(layout.nodes.length, 1);
-  assert.deepEqual(layout.groups, []);
+  const layout = layoutGraph(graph);
+  const closing = layout.routes[2].points;
+  assert.ok(closing[0].x > closing.at(-1).x);
+  assertNoNodeOverlap(graph, layout);
 });
 
-test("layoutFlow returns the same layout for the same flow", async () => {
-  const example = await loadExample();
-  assert.deepEqual(layoutOf(example), layoutOf(example));
+test("layoutGraph routes an edge that skips a rank through one carrier point", () => {
+  const layout = layoutGraph(
+    graphOf(
+      ["a", "b", "c"],
+      [
+        ["a", "b"],
+        ["b", "c"],
+        ["a", "c"],
+      ],
+    ),
+  );
+  assert.equal(layout.routes[2].points.length, 3);
+  assert.equal(layout.routes[0].points.length, 2);
+});
+
+test("layoutGraph handles one node, no edges, and a group without members", () => {
+  const groups = [{ id: "g", label: "Empty" }];
+  const layout = layoutGraph(graphOf(["a"], [], { groups }));
+  assert.equal(layout.boxes.size, 1);
+  assert.deepEqual(layout.groups, []);
+  assert.deepEqual(layout.routes, []);
+});
+
+test("layoutGraph returns the same layout for the same graph", async () => {
+  assert.deepEqual(
+    layoutGraph(await exampleGraph()),
+    layoutGraph(await exampleGraph()),
+  );
+});
+
+test("layoutGraph draws an edge from a node to itself as a loop above the node", () => {
+  const graph = graphOf(
+    ["a", "b"],
+    [
+      ["a", "a", "retry"],
+      ["a", "b"],
+    ],
+  );
+  const layout = layoutGraph(graph);
+  const [loop, straight] = layout.routes;
+  const box = need(layout.boxes, "a");
+  assert.equal(loop.loop, true);
+  assert.equal(loop.points.length, 4);
+  assert.equal(loop.anchor, "start");
+  assert.ok(loop.points.every((point) => point.y <= box.y && point.y >= 0));
+  assert.ok(
+    loop.points.every((point) => point.x > box.x && point.x < box.x + box.w),
+  );
+  assert.equal(straight.loop, false);
+  assert.ok(need(layout.boxes, "b").x > box.x);
+});
+
+test("layoutGraph terminates when the only edge is a loop", () => {
+  const layout = layoutGraph(graphOf(["a"], [["a", "a", "poll"]]));
+  assert.equal(layout.routes[0].loop, true);
+});
+
+test("layoutGraph gives each edge on one side of a node its own attach point", () => {
+  const edges = [
+    ["a", "c"],
+    ["b", "c"],
+    ["c", "d"],
+    ["c", "e"],
+  ];
+  const layout = layoutGraph(graphOf(["a", "b", "c", "d", "e"], edges));
+  const box = need(layout.boxes, "c");
+  const [fromA, fromB, toD, toE] = layout.routes.map((route) => route.points);
+  assert.notEqual(fromA.at(-1).y, fromB.at(-1).y);
+  assert.notEqual(toD[0].y, toE[0].y);
+  for (const point of [fromA.at(-1), fromB.at(-1), toD[0], toE[0]]) {
+    assert.ok(point.y > box.y && point.y < box.y + box.h);
+  }
+  const upperFirst = need(layout.boxes, "a").y < need(layout.boxes, "b").y;
+  assert.equal(fromA.at(-1).y < fromB.at(-1).y, upperFirst);
+});
+
+test("layoutGraph separates two edges that connect the same two nodes", () => {
+  const layout = layoutGraph(
+    graphOf(
+      ["a", "b"],
+      [
+        ["a", "b", "pause"],
+        ["b", "a", "resume"],
+      ],
+    ),
+  );
+  const [forward, backward] = layout.routes;
+  assert.ok(Math.abs(forward.points[0].y - backward.points.at(-1).y) >= 10);
+  assert.ok(forward.points[0].x < forward.points.at(-1).x);
+  assert.ok(backward.points[0].x > backward.points.at(-1).x);
+  assert.ok(backward.label.y - forward.label.y >= 20);
+});
+
+test("layoutGraph puts the labels of two parallel edges on opposite sides when ranks run down", () => {
+  const graph = graphOf(
+    ["a", "b"],
+    [
+      ["a", "b", "pause"],
+      ["b", "a", "resume"],
+    ],
+    { direction: "down" },
+  );
+  const [forward, backward] = layoutGraph(graph).routes;
+  assert.deepEqual([forward.anchor, backward.anchor], ["end", "start"]);
+  assert.ok(forward.label.x < backward.label.x);
+});
+
+test("loopWidth is 0 without a loop and grows with the loop label", () => {
+  const edges = [
+    { from: "a", to: "b", label: "a long label on another edge" },
+    { from: "a", to: "a", label: "retry" },
+  ];
+  assert.equal(loopWidth("b", edges), 0);
+  assert.ok(loopWidth("a", edges) > textWidth("retry", 11.5));
+});
+
+test("pairRoutes pairs each edge with the route at the same index", () => {
+  assert.deepEqual(pairRoutes(["x", "y"], ["r1"]), [
+    { edge: "x", route: "r1" },
+  ]);
 });
 
 test("textWidth counts a CJK character as wider than a Latin letter", () => {
