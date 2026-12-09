@@ -25,3 +25,9 @@ example:
 dev:
     mkdir -p .illustrate-it
     node --watch-path={{skill}} {{skill}}/bin/illustrate.mjs render {{example}} .illustrate-it/web-app.html
+
+# Build the Agensi package: one script, the documents, and the examples. Write dist/illustrate-it-agensi.zip.
+package-agensi:
+    node tools/agensi.mjs dist/agensi
+    rm -f dist/illustrate-it-agensi.zip
+    cd dist/agensi && zip -r -X ../illustrate-it-agensi.zip illustrate-it

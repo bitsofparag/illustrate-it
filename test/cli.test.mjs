@@ -10,7 +10,8 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { run } from "../skill/illustrate-it/src/cli.mjs";
+import { run as runWith } from "../skill/illustrate-it/src/cli.mjs";
+import { buildDrawing } from "../skill/illustrate-it/src/diagrams.mjs";
 import {
   EXAMPLES,
   SKILL_DIR,
@@ -18,6 +19,9 @@ import {
   examplePath,
   withTempDir,
 } from "./helpers.mjs";
+
+/** Runs one command with every diagram type, as bin/illustrate.mjs does. */
+const run = (argv, cwd) => runWith(argv, cwd, buildDrawing);
 
 async function withExample(callback) {
   await withTempDir(async (work) => {

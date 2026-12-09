@@ -1,25 +1,30 @@
 import path from "node:path";
-import { buildDrawing } from "./diagrams.mjs";
 import { readInput, writeOutput } from "./files.mjs";
 import { renderHtml } from "./render/html.mjs";
 import { renderSvg } from "./render/svg.mjs";
 import { fail, ok, problem } from "./result.mjs";
 
+/** @import { Build } from './builder.mjs' */
 /** @import { Drawing } from './render/svg.mjs' */
 /** @import { Result } from './result.mjs' */
 
 /** @typedef {Result<Record<string, unknown>>} CommandResult */
 
-export const VERSION = "0.3.0";
+export const VERSION = "1.0.0";
 const USAGE =
   "Usage: illustrate validate <input.json> | illustrate render <input.json> <output.html|output.svg>";
 
 /**
- * @param {string} cwd
+ * A Context holds the working directory and the Build of the diagram types that the command accepts.
+ * @typedef {{ cwd: string, build: Build }} Context
+ */
+
+/**
+ * @param {Context} context
  * @param {string} inputPath
  * @returns {Promise<Result<Drawing>>}
  */
-async function loadDrawing(cwd, inputPath) {
+async function loadDrawing({ cwd, build }, inputPath) {
   const text = await readInput(cwd, inputPath);
   if (!text.ok) return text;
   /** @type {unknown} */
@@ -32,7 +37,7 @@ async function loadDrawing(cwd, inputPath) {
     const message = `The input file is not valid JSON: ${reason}`;
     return fail("VALIDATION_ERROR", [problem("json/parse", "$", message)]);
   }
-  return buildDrawing(parsed);
+  return build(parsed);
 }
 
 /** @param {Drawing} drawing */
@@ -42,37 +47,37 @@ function summarize(drawing) {
 }
 
 /**
- * @param {string} cwd
+ * @param {Context} context
  * @param {string} inputPath
  * @param {string} outputPath
  * @returns {Promise<CommandResult>}
  */
-async function render(cwd, inputPath, outputPath) {
-  const drawing = await loadDrawing(cwd, inputPath);
+async function render(context, inputPath, outputPath) {
+  const drawing = await loadDrawing(context, inputPath);
   if (!drawing.ok) return drawing;
   const standalone = path.extname(outputPath) === ".svg";
   const svg = renderSvg(drawing.value, standalone);
   const content = standalone
     ? `${svg}\n`
     : renderHtml(drawing.value, svg, VERSION);
-  const written = await writeOutput(cwd, outputPath, content);
+  const written = await writeOutput(context.cwd, outputPath, content);
   if (!written.ok) return written;
   return ok({ output: written.value, ...summarize(drawing.value) });
 }
 
 /**
  * @param {string[]} argv
- * @param {string} cwd
+ * @param {Context} context
  * @returns {Promise<CommandResult>}
  */
-async function dispatch(argv, cwd) {
+async function dispatch(argv, context) {
   const [command, inputPath, outputPath, ...extra] = argv;
   if (
     command === "validate" &&
     inputPath !== undefined &&
     outputPath === undefined
   ) {
-    const drawing = await loadDrawing(cwd, inputPath);
+    const drawing = await loadDrawing(context, inputPath);
     return drawing.ok ? ok(summarize(drawing.value)) : drawing;
   }
   if (
@@ -81,7 +86,7 @@ async function dispatch(argv, cwd) {
     outputPath !== undefined &&
     extra.length === 0
   ) {
-    return render(cwd, inputPath, outputPath);
+    return render(context, inputPath, outputPath);
   }
   return fail("VALIDATION_ERROR", [problem("cli/usage", "$", USAGE)]);
 }
@@ -112,14 +117,15 @@ function describeException(error) {
  * Runs one command. The return value holds the exit code and the JSON document for stdout.
  * @param {string[]} argv
  * @param {string} cwd
+ * @param {Build} build - converts the parsed input file into a Drawing.
  * @returns {Promise<{ exitCode: number, output: Record<string, unknown> }>}
  */
-export async function run(argv, cwd) {
+export async function run(argv, cwd, build) {
   const meta = { version: VERSION, timestamp: new Date().toISOString() };
   /** @type {CommandResult} */
   let result;
   try {
-    result = await dispatch(argv, cwd);
+    result = await dispatch(argv, { cwd, build });
   } catch (error) {
     result = describeException(error);
   }
@@ -128,4 +134,19 @@ export async function run(argv, cwd) {
   const first = result.problems[0]?.message ?? "The command failed.";
   const error = { code: result.code, message: first, details: result.problems };
   return { exitCode: 1, output: { success: false, error, meta } };
+}
+
+/**
+ * Runs the command of the process arguments in the working directory of the process.
+ * Writes the JSON document to stdout and sets the exit code. Each entry script calls this function.
+ * @param {Build} build
+ */
+export async function main(build) {
+  const { exitCode, output } = await run(
+    process.argv.slice(2),
+    process.cwd(),
+    build,
+  );
+  process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+  process.exitCode = exitCode;
 }

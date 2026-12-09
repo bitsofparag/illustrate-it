@@ -4,16 +4,16 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { SKILL_DIR } from "./helpers.mjs";
+import {
+  ALLOWED_BUILTINS,
+  BANNED_APIS,
+  MAX_LINE_LENGTH,
+  importsOf,
+  webAddressesIn,
+} from "./rules.mjs";
 
-const ALLOWED_BUILTINS = [
-  "node:crypto",
-  "node:fs",
-  "node:fs/promises",
-  "node:path",
-];
 const ALLOWED_EXTENSIONS = [".mjs", ".md", ".json"];
 const MAX_FILE_LINES = 300;
-const MAX_LINE_LENGTH = 400;
 
 const entries = await readdir(SKILL_DIR, {
   recursive: true,
@@ -32,11 +32,6 @@ const files = await Promise.all(
     }),
 );
 const sources = files.filter((file) => file.relative.endsWith(".mjs"));
-
-function importsOf(text) {
-  const pattern = /(?:\bfrom\s+|\bimport\s+|\bimport\s*\(\s*)['"]([^'"]+)['"]/g;
-  return [...text.matchAll(pattern)].map((match) => match[1]);
-}
 
 test("the package holds source files to check", () => {
   assert.ok(sources.length >= 25);
@@ -61,21 +56,8 @@ test("EXTERNAL_DOWNLOADS and COMMAND_EXECUTION: each import is a relative file o
 });
 
 test("EXTERNAL_DOWNLOADS and COMMAND_EXECUTION: no source calls a network, process, or code-loading API", () => {
-  const banned = [
-    /\bfetch\s*\(/,
-    /\bXMLHttpRequest\b/,
-    /\bWebSocket\b/,
-    /\bEventSource\b/,
-    /\beval\s*\(/,
-    /\bnew\s+Function\b/,
-    /\bimport\s*\(/,
-    /\brequire\s*\(/,
-    /\bprocess\.(env|binding|dlopen|kill|chdir)\b/,
-    /\bchild_process\b/,
-    /\bhomedir\b/,
-  ];
   for (const file of sources) {
-    for (const pattern of banned)
+    for (const pattern of BANNED_APIS)
       assert.doesNotMatch(file.text, pattern, file.relative);
   }
 });
@@ -126,4 +108,26 @@ test("OBFUSCATION: each file is short, readable text of an allowed type", () => 
       file.relative,
     );
   }
+});
+
+test("OFF-PLATFORM LINKS: no file in the package holds a web address", () => {
+  for (const file of files)
+    assert.deepEqual(webAddressesIn(file.text), [], file.relative);
+});
+
+test("the package holds the files that a marketplace listing needs", () => {
+  const names = files.map((file) => file.relative);
+  for (const name of ["SKILL.md", "README.md", "LICENSE"])
+    assert.ok(names.includes(name), name);
+  const skill = files.find((file) => file.relative === "SKILL.md").text;
+  assert.match(skill, /^name: illustrate-it$/m);
+  assert.match(skill, /^  version: "\d+\.\d+\.\d+"$/m);
+  assert.match(skill, /^  author: \S/m);
+});
+
+test("the first paragraph of README.md fits the short description of a listing", () => {
+  const readme = files.find((file) => file.relative === "README.md").text;
+  const [title, first] = readme.split("\n\n");
+  assert.equal(title, "# illustrate-it");
+  assert.ok(first.length <= 200, `${first.length} characters`);
 });

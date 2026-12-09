@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import {
+  createBuilder,
+  pipeline,
+} from "../skill/illustrate-it/src/builder.mjs";
 import { buildDrawing } from "../skill/illustrate-it/src/diagrams.mjs";
+import { drawSequence } from "../skill/illustrate-it/src/sequence/draw.mjs";
+import { validateSequence } from "../skill/illustrate-it/src/sequence/validate.mjs";
 import { TYPES, codesOf, loadExample, minimal } from "./helpers.mjs";
 
 const SUMMARIES = {
@@ -65,4 +71,19 @@ test("buildDrawing rejects a type that names no diagram type", () => {
 test("buildDrawing reports every problem of a document in one pass", () => {
   const input = { type: "flow", version: 2, title: "", nodes: [{ id: "1" }] };
   assert.ok(codesOf(buildDrawing(input)).length >= 4);
+});
+
+test("createBuilder returns a function that accepts the listed types only", () => {
+  const types = new Map([
+    ["sequence", pipeline(validateSequence, drawSequence)],
+  ]);
+  const build = createBuilder(types);
+  assert.deepEqual(
+    build(minimal("sequence")),
+    buildDrawing(minimal("sequence")),
+  );
+  const result = build(minimal("flow"));
+  assert.deepEqual(codesOf(result), ["input/bad-type"]);
+  assert.match(result.problems[0].message, /one of: sequence\.$/);
+  assert.deepEqual(codesOf(build(null)), ["input/not-object"]);
 });

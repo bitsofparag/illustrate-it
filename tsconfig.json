@@ -13,5 +13,5 @@
     "types": ["node"],
     "skipLibCheck": true
   },
-  "include": ["skill/illustrate-it/bin", "skill/illustrate-it/src"]
+  "include": ["skill/illustrate-it/bin", "skill/illustrate-it/src", "tools"]
 }
