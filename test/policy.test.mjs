@@ -131,3 +131,11 @@ test("the first paragraph of README.md fits the short description of a listing",
   assert.equal(title, "# illustrate-it");
   assert.ok(first.length <= 200, `${first.length} characters`);
 });
+
+test("the LICENSE of the package equals the LICENSE of the repository", async () => {
+  const root = await readFile(
+    path.join(SKILL_DIR, "..", "..", "LICENSE"),
+    "utf8",
+  );
+  assert.equal(files.find((file) => file.relative === "LICENSE").text, root);
+});
