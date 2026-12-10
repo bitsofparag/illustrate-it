@@ -28,7 +28,6 @@ export function pipeline(validate, draw) {
 /**
  * Returns a Build that accepts the listed diagram types. The type key of a document selects the entry.
  * A Map has no inherited keys, so a type such as "constructor" finds no entry.
- * A script that lists one type holds the code of that type only.
  * @param {Map<string, TypeBuild>} types
  * @returns {Build}
  */

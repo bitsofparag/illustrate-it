@@ -66,7 +66,6 @@ export function pointAlong(curves, t) {
  */
 export function sampleCurves(curves, spacing) {
   return curves.flatMap((curve, index) => {
-    // The speed along a cubic curve is at most 3 times its longest control segment.
     const longest = Math.max(
       ...pairs(curve).map(([from, to]) =>
         Math.hypot(to.x - from.x, to.y - from.y),

@@ -7,8 +7,7 @@
  */
 
 /**
- * A Vertex occupies one position in one rank. A carrier Vertex carries an edge across a rank.
- * assignTracks sets the track field. A track is one band that runs along the rank axis.
+ * A Vertex occupies one position in one rank and one track. A carrier Vertex carries an edge across a rank.
  * An Arc is one edge that connects two different nodes, oriented from the lower rank.
  * @typedef {{ key: string, rank: number, track: number, w: number, h: number, group: string, carrier: boolean }} Vertex
  * @typedef {{ tail: string, head: string, index: number, reversed: boolean }} Arc

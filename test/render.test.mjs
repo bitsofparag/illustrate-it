@@ -21,7 +21,6 @@ const TAG = "</text><script>x</script>";
 const ATTRIBUTE = '" onload="alert(1)';
 const title = "</title><script>x</script>";
 
-// Each document puts markup characters into every text field of its type.
 const HOSTILE_DOCUMENTS = {
   flow: {
     ...minimal("flow"),

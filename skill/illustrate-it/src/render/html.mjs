@@ -48,7 +48,7 @@ export function renderHtml(drawing, svg, version) {
     `<header><h1>${title}</h1>`,
     '<input class="flip" id="flip" type="checkbox"><label class="flip-label" for="flip">Switch theme</label></header>',
     `<main>${svg}</main>`,
-    `<footer>${legendMarkup(drawing.kinds)}<span>illustrate-it ${escapeXml(version)}. Static page: no script, no network request.</span></footer>`,
+    `<footer>${legendMarkup(drawing.kinds)}<span>illustrate-it ${escapeXml(version)}</span></footer>`,
     "</body>",
     "</html>",
     "",

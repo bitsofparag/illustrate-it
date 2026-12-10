@@ -40,8 +40,8 @@ const scripts = new Map(
   ),
 );
 
-/** Returns the name of the validator of one type, such as validateFlow. */
 const SCRIPTS = TYPES.map((type) => `bin/${type}.mjs`).sort();
+/** Returns the name of the validator of one type, such as validateFlow. */
 const validatorOf = (type) =>
   `validate${type[0].toUpperCase()}${type.slice(1)}`;
 

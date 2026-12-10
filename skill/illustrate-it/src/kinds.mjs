@@ -1,4 +1,3 @@
-/** The node kinds that flow nodes and sequence participants share. Each kind has one color. */
 export const KINDS = /** @type {const} */ ([
   "service",
   "store",

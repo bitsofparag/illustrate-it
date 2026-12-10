@@ -24,7 +24,6 @@ export const BANNED_APIS = [
 
 export const MAX_LINE_LENGTH = 400;
 
-// The SVG renderer writes this namespace into a standalone SVG file. A browser does not load it.
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 /** Returns the module specifier of each import in the text. */

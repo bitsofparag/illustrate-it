@@ -4,7 +4,6 @@ import { problem } from "./result.mjs";
 
 /** @typedef {Record<string, unknown>} Fields */
 
-// XML 1.0 forbids most control characters, and a line break inside a label breaks the text layout.
 const ID = /^[a-z][a-z0-9_-]{0,39}$/;
 const UNSAFE_CODE_POINTS = [0x2028, 0x2029, 0xfffe, 0xffff];
 

@@ -153,8 +153,6 @@ async function installSkill(root, workName, skillName) {
   return { work, skillDir };
 }
 
-// Node.js denies a granted directory when another grant extends its path (nodejs/node issue 66812).
-// Each layout places the skill directory at a different position relative to the working directory.
 const INSTALL_LAYOUTS = {
   "outside the working directory": ["project", "elsewhere/skill"],
   "inside the working directory": ["project", "project/.agents/skills/it"],

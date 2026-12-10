@@ -20,7 +20,6 @@ function marker(id, size, shape) {
   return `<marker id="${id}" ${frame} markerWidth="${size}" markerHeight="${size}" markerUnits="userSpaceOnUse" orient="auto-start-reverse">${shape}</marker>`;
 }
 
-// "one" and "many" are the crow's foot marks of an entity relationship diagram.
 const DEFS = [
   "<defs>",
   marker("arrow", 10, '<path class="arrowhead" d="M0 0L10 5L0 10z"/>'),

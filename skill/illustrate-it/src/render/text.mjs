@@ -1,4 +1,3 @@
-// Code point ranges that a monospace font draws at double width: CJK, Hangul, fullwidth forms, emoji.
 const WIDE_RANGES = [
   [0x1100, 0x115f],
   [0x2e80, 0xa4cf],

@@ -13,8 +13,7 @@ import { pairRoutes } from "./route.mjs";
 
 /**
  * A Scene holds what a label must not cover. boxes holds the node boxes. headers holds the group label areas.
- * A Placement names the side of a curve point that the label takes.
- * rise is -1 above the point, 1 below it, and 0 level with it. side is -1 left, 1 right, and 0 centered.
+ * A Placement names the side of a curve point that the label takes. rise is -1 above, 1 below, and 0 level. side is -1 left, 1 right, and 0 centered.
  * @typedef {{ boxes: Box[], headers: Box[], width: number, height: number }} Scene
  * @typedef {{ rise: number, side: number }} Placement
  */
@@ -24,7 +23,6 @@ const ASCENT = 9.5;
 const HEIGHT = 12.5;
 const CLEARANCE = 1;
 const OTHER_CLEARANCE = 6;
-// The positions along the edge that a label tries, nearest to the middle first.
 const POSITIONS = [0.5, 0.35, 0.65, 0.2, 0.8];
 const COST = Object.freeze({
   header: 3,
@@ -60,7 +58,6 @@ const CORNERS = [
   { rise: -1, side: -1 },
   { rise: 1, side: -1 },
 ];
-// A label goes above or below a line that runs right, and beside a line that runs down.
 const ORDER = Object.freeze({
   right: [ABOVE, BELOW, ...CORNERS, RIGHT, LEFT],
   down: [RIGHT, LEFT, ...CORNERS, ABOVE, BELOW],
@@ -111,8 +108,7 @@ function pad(box, margin) {
 
 /**
  * Returns the cost of one label box. The cost is 0 when the box covers nothing.
- * A label keeps more distance from the curve of another edge than from its own curve,
- * so the reader sees which edge the label belongs to.
+ * A label keeps more distance from the curve of another edge than from its own curve.
  * @param {Box} box
  * @param {number} own - the index of the edge of the label.
  * @param {Scene} scene

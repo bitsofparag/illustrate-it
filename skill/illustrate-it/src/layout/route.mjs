@@ -5,10 +5,8 @@ import { need } from "./graph.mjs";
 /** @import { Box } from './place.mjs' */
 
 /**
- * A Trace holds the points of one edge, ordered from its from node to its to node.
- * A loop Trace connects a node to itself. Its four points are the control points of one cubic curve.
- * spot is the label position when the path of the edge fixes it. Only a loop fixes it.
- * A Route is a Trace with the final label position.
+ * A Trace holds the points of one edge, ordered from its from node to its to node. A loop Trace holds the four control points of one cubic curve.
+ * spot is the label position of a loop. A Route is a Trace with the final label position.
  * @typedef {{ x: number, y: number }} Point
  * @typedef {'start' | 'middle' | 'end'} Anchor
  * @typedef {{ label: Point, anchor: Anchor }} LabelSpot

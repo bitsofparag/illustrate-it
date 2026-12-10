@@ -38,10 +38,8 @@ function firstFreeTrack(taken, span) {
 }
 
 /**
- * Sets vertex.track. Two groups whose rank spans overlap receive different tracks.
- * A vertex without a group receives the first track in which no group spans its rank.
- * Group rectangles in one track do not share a rank, so no rectangle covers a non-member node.
- * An edge carrier receives the track of the node at the end of its chain.
+ * Sets vertex.track. Two groups whose rank spans overlap receive different tracks, so no group rectangle covers a non-member node.
+ * A vertex without a group receives the first track in which no group spans its rank. An edge carrier receives the track of the node at the end of its chain.
  * @param {Graph} graph
  * @param {Vertex[][]} layers
  * @param {Vertex[][]} chains

@@ -16,7 +16,6 @@ import { findStateWarnings } from "./check.mjs";
 /** @import { Drawing } from '../render/svg.mjs' */
 /** @import { State, StateMachine } from './validate.mjs' */
 
-// readId accepts no id that starts with "*", so no state has this id.
 const START = "*";
 const START_SIZE = 16;
 const RING_INSET = 4;

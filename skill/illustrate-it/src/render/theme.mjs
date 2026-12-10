@@ -1,4 +1,3 @@
-// Each string holds only CSS that is valid inside an XML text node: no "<", no ">", no "&".
 const LIGHT =
   "--paper:#f6f5f0;--card:#ffffff;--ink:#1c1b19;--muted:#6a665e;--line:#8a857b;--rule:#d8d4ca;--zone:#eeebe2;" +
   "--service:#2f6fde;--store:#17936a;--queue:#c0780a;--actor:#b0468f;--external:#77736b;";

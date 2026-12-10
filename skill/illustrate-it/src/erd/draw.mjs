@@ -25,7 +25,6 @@ const KEY_TEXT = Object.freeze({
   "pk+fk": "PK FK",
   unique: "UQ",
 });
-// The marker at the from end and the marker at the to end of each relation kind.
 const ENDS = Object.freeze({
   "one-to-one": { start: "one", end: "one" },
   "one-to-many": { start: "one", end: "many" },

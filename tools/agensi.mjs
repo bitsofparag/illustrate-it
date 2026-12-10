@@ -89,7 +89,6 @@ export async function buildAgensiPackage(outDir) {
   const target = path.join(outDir, PACKAGE_NAME);
   await rm(target, { recursive: true, force: true });
   await mkdir(path.join(target, "bin"), { recursive: true });
-  // tools/entries holds one entry script per diagram type.
   const names = (await readdir(ENTRIES_DIR)).sort();
   for (const name of names)
     bundle(path.join(ENTRIES_DIR, name), path.join(target, "bin", name));

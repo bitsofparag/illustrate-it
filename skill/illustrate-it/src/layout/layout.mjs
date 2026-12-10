@@ -80,8 +80,7 @@ function rankGap(graph, horizontal) {
 }
 
 /**
- * Returns each node with the width that the layout places. A loop label needs room.
- * When ranks run right, the label ends above the node, so the node gets wider.
+ * Returns each node with the width that the layout places. When ranks run right, a loop label ends above the node, so the node gets wider.
  * When ranks run down, the label is beside the node, so the placed width holds free room on both sides.
  * @param {Graph} graph
  * @param {boolean} horizontal

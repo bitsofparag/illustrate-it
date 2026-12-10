@@ -48,10 +48,8 @@ async function nullWhenMissing(pending) {
 }
 
 /**
- * Returns the real path of the working directory.
- * Node.js issue 66812: the permission model denies a granted directory when another grant extends its path.
- * In that case this function returns the given path. A given path that is not a real path makes each
- * later containment check fail, so the fallback grants no access.
+ * Returns the real path of the working directory. When Node.js denies the call (issue 66812), the function returns the given path.
+ * A given path that is not a real path makes each later containment check fail, so the fallback grants no access.
  * @param {string} cwd
  * @returns {Promise<string>}
  */

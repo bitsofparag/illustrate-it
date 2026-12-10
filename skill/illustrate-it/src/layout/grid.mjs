@@ -10,7 +10,6 @@ import { sampleCurves } from "./curve.mjs";
  * @typedef {Map<string, { edge: number, point: Point }[]>} Grid
  */
 
-// An edge label box is wider and taller than this spacing, so a curve cannot pass through it between two points.
 const SAMPLE_SPACING = 8;
 const CELL = 64;
 
