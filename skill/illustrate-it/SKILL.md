@@ -25,11 +25,13 @@ Read the example of the chosen type before you write the document. An example sh
 ## Steps
 
 1. Choose a short slug. Write the document to `.illustrate-it/<slug>.<type>.json` in the working directory.
-2. Run the render command from the working directory. Replace `<skill-dir>` with the absolute path of this skill.
+2. Run the render command from the working directory. Replace `<skill-dir>` with the absolute path of this skill. Keep the two lines with `pwd -P`. They resolve each symbolic link, because Node.js compares the permission flags with resolved paths.
 
    ```bash
-   node --permission --allow-fs-read="$PWD" --allow-fs-read="<skill-dir>" --allow-fs-write="$PWD/.illustrate-it" \
-     "<skill-dir>/bin/illustrate.mjs" render .illustrate-it/<slug>.<type>.json .illustrate-it/<slug>.html
+   WORK="$(pwd -P)"
+   SKILL="$(cd "<skill-dir>" && pwd -P)"
+   node --permission --allow-fs-read="$WORK" --allow-fs-read="$SKILL" --allow-fs-write="$WORK/.illustrate-it" \
+     "$SKILL/bin/illustrate.mjs" render .illustrate-it/<slug>.<type>.json .illustrate-it/<slug>.html
    ```
 
 3. Read the JSON document on stdout. Exit code 0 and `"success": true` mean the output file exists at `data.output`.

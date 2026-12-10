@@ -31,7 +31,7 @@ The HTML page has a light theme and a dark theme. The page follows the color sch
 
 ## Requirements
 
-Node.js 22 or later. The skill has no install step and no dependency.
+Node.js 22.13 or later. The skill has no install step and no dependency.
 
 ## What the renderer cannot do
 
