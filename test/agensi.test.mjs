@@ -9,12 +9,19 @@ import {
   readFile,
   readdir,
   rm,
+  symlink,
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { buildAgensiPackage, toAgensiSkill } from "../tools/agensi.mjs";
-import { EXAMPLES, SKILL_DIR, TYPES, examplePath } from "./helpers.mjs";
+import {
+  EXAMPLES,
+  SKILL_DIR,
+  TYPES,
+  examplePath,
+  renderCommand,
+} from "./helpers.mjs";
 import {
   ALLOWED_BUILTINS,
   BANNED_APIS,
@@ -198,14 +205,33 @@ test("a script runs from a temporary file inside the working directory", async (
   assert.match(html, /^<!doctype html>/);
 });
 
+// The temporary directory of macOS is a symbolic link. Node.js compares the permission flags with resolved paths.
+test("the command in the Agensi SKILL.md runs when symbolic links lead to the script and to the working directory", async () => {
+  const work = await workDirWith("state");
+  const links = await mkdtemp(path.join(root, "links-"));
+  const script = await temporaryScript("state");
+  await symlink(path.dirname(script), path.join(links, "tmp"));
+  await symlink(work, path.join(links, "work"));
+  const skill = await readFile(path.join(packageDir, "SKILL.md"), "utf8");
+  const command = renderCommand(skill, {
+    "<script>": path.join(links, "tmp", "run.mjs"),
+    "<slug>.<type>.json": EXAMPLES.state,
+    "<slug>.html": "linked.html",
+  });
+  const shell = `cd "${path.join(links, "work")}" && ${command}`;
+  const child = spawnSync("bash", ["-c", shell], { encoding: "utf8" });
+  assert.equal(child.status, 0, child.stdout + child.stderr);
+  assert.equal(JSON.parse(child.stdout).success, true);
+});
+
 test("toAgensiSkill replaces the skill directory with the path of the temporary script", async () => {
   const source = await readFile(path.join(SKILL_DIR, "SKILL.md"), "utf8");
   const skill = toAgensiSkill(source, SCRIPTS);
   assert.doesNotMatch(skill, /<skill-dir>/);
   assert.doesNotMatch(skill, /illustrate\.mjs/);
   for (const script of SCRIPTS) assert.ok(skill.includes(`\`${script}\``));
-  assert.match(skill, /--allow-fs-read="<script>"/);
-  assert.match(skill, /"<script>" render /);
+  assert.match(skill, /--allow-fs-read="\$SCRIPT"/);
+  assert.match(skill, /"\$SCRIPT" render /);
   assert.match(skill, /must end with `\.mjs`/);
   assert.match(skill, /Delete the temporary file/);
   assert.equal(skill.split("\n---\n")[0], source.split("\n---\n")[0]);

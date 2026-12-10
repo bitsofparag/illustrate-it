@@ -36,8 +36,12 @@ function replacementsFor(scripts) {
       "Run the render command from the working directory. Replace `<skill-dir>` with the absolute path of this skill.",
       step,
     ],
-    ['--allow-fs-read="<skill-dir>"', '--allow-fs-read="<script>"'],
-    ['"<skill-dir>/bin/illustrate.mjs"', '"<script>"'],
+    [
+      'SKILL="$(cd "<skill-dir>" && pwd -P)"',
+      'SCRIPT="$(cd "$(dirname "<script>")" && pwd -P)/$(basename "<script>")"',
+    ],
+    ['--allow-fs-read="$SKILL"', '--allow-fs-read="$SCRIPT"'],
+    ['"$SKILL/bin/illustrate.mjs"', '"$SCRIPT"'],
   ];
 }
 

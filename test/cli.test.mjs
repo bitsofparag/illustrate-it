@@ -6,6 +6,7 @@ import {
   mkdir,
   readFile,
   realpath,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +18,7 @@ import {
   SKILL_DIR,
   TYPES,
   examplePath,
+  renderCommand,
   withTempDir,
 } from "./helpers.mjs";
 
@@ -178,6 +180,37 @@ for (const [name, [workName, skillName]] of Object.entries(INSTALL_LAYOUTS)) {
     });
   });
 }
+
+// Node.js compares the permission flags with resolved paths. A skill directory is often a symbolic link.
+test("the command in SKILL.md runs when symbolic links lead to the working directory and to the skill", async () => {
+  await withTempDir(async (root) => {
+    const { work, skillDir } = await installSkill(
+      root,
+      "project",
+      "real/skill",
+    );
+    const base = await realpath(root);
+    const links = { work: path.join(base, "w"), skill: path.join(base, "s") };
+    await symlink(work, links.work);
+    await symlink(skillDir, links.skill);
+    const skill = await readFile(path.join(SKILL_DIR, "SKILL.md"), "utf8");
+    const command = renderCommand(skill, {
+      "<skill-dir>": links.skill,
+      "<slug>.<type>.json": "in.state.json",
+      "<slug>.html": "out.html",
+    });
+    const child = spawnSync(
+      "bash",
+      ["-c", `cd "${links.work}" && ${command}`],
+      {
+        encoding: "utf8",
+      },
+    );
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+    const { data } = JSON.parse(child.stdout);
+    assert.equal(data.output, path.join(work, ".illustrate-it", "out.html"));
+  });
+});
 
 test("the permission model denies a write outside the granted directory", async () => {
   await withTempDir(async (root) => {

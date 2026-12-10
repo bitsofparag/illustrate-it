@@ -42,6 +42,20 @@ export function minimal(type) {
   return documents[type];
 }
 
+/**
+ * Returns the render command of a SKILL.md text as one shell script.
+ * replacements maps each placeholder of the command to its value. The script runs this Node.js binary.
+ */
+export function renderCommand(skillText, replacements) {
+  const block = skillText.match(/```bash\n([\s\S]*?)\n\s*```/);
+  if (block === null) throw new Error("SKILL.md holds no bash block.");
+  const command = Object.entries(replacements).reduce(
+    (text, [from, to]) => text.replaceAll(from, to),
+    block[1],
+  );
+  return command.replace(/^(\s*)node /m, `$1"${process.execPath}" `);
+}
+
 /** Runs the callback with a new empty directory and removes the directory afterward. */
 export async function withTempDir(callback) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "illustrate-it-"));
