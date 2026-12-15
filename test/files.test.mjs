@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
@@ -43,6 +44,22 @@ test("readInput rejects a missing file, a directory, and a file above the size l
     ]);
   });
 });
+
+const PIPE_TEST = { skip: process.platform === "win32", timeout: 5000 };
+
+test(
+  "readInput rejects a named pipe and does not wait for a writer",
+  PIPE_TEST,
+  async () => {
+    await withWorkdir(async (work) => {
+      const made = spawnSync("mkfifo", [path.join(work, "pipe.json")]);
+      assert.equal(made.status, 0, String(made.stderr));
+      assert.deepEqual(codesOf(await readInput(work, "pipe.json")), [
+        "path/bad-input",
+      ]);
+    });
+  },
+);
 
 test("readInput rejects a path that leaves the working directory", async () => {
   await withWorkdir(async (work, root) => {

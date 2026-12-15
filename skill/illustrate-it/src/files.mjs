@@ -87,7 +87,8 @@ export async function readInput(cwd, inputPath) {
       problem("path/not-found", inputPath, "The input file does not exist."),
     ]);
   if (!isInside(root, real)) return outsideWorkdir(inputPath);
-  const handle = await open(real, constants.O_RDONLY);
+  const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+  const handle = await open(real, flags);
   try {
     const info = await handle.stat();
     if (info.isFile() && info.size <= MAX_INPUT_BYTES)
