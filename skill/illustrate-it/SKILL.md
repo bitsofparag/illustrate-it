@@ -3,7 +3,7 @@ name: illustrate-it
 description: Render a validated flow, sequence, state, or entity relationship diagram from a small JSON file into one static HTML or SVG file. Use when the user asks to draw or visualize a system architecture, workflow, pipeline, API call sequence, state machine, or database schema, or to convert a Mermaid diagram. Works offline, starts no process, and writes only the output file.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.0.2"
   author: Parag Works
 ---
 
