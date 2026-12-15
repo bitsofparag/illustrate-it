@@ -44,6 +44,8 @@ Both paths of a command must resolve inside the working directory.
 
 `just check` requires Bun. Run `bun install` once. It installs the TypeScript compiler that the type check uses.
 
+`just version <number>` writes one version number to `package.json`, `SKILL.md`, and `cli.mjs`. It then runs the test that compares the three fields. Example: `just version 1.0.3`.
+
 ## Security rules
 
 The tests in `test/policy.test.mjs`, `test/files.test.mjs`, and `test/render.test.mjs` assert each rule in this table. When a change breaks a rule, a test fails, so `just check` fails.

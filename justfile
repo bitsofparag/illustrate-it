@@ -26,6 +26,15 @@ dev:
     mkdir -p .illustrate-it
     node --watch-path={{skill}} {{skill}}/bin/illustrate.mjs render {{example}} .illustrate-it/web-app.html
 
+# Set the version in package.json, SKILL.md, and cli.mjs. Example: just version 1.0.3
+version number:
+    echo "{{number}}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+    sed -i -E 's/^(  "version": ")[^"]+/\1{{number}}/' package.json
+    sed -i -E 's/^(  version: ")[^"]+/\1{{number}}/' {{skill}}/SKILL.md
+    sed -i -E 's/^(export const VERSION = ")[^"]+/\1{{number}}/' {{skill}}/src/cli.mjs
+    grep -q '"version": "{{number}}"' package.json
+    node --test test/version.test.mjs
+
 # Build the Agensi package: one script, the documents, and the examples. Write dist/illustrate-it-agensi.zip.
 package-agensi:
     node tools/agensi.mjs dist/agensi
